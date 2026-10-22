@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 import {
   createOAuthProvider,
@@ -24,6 +25,65 @@ const tokenData = {
   refresh_token: "test-refresh-token",
   expires_at: "2099-01-01T00:00:00Z",
 };
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "server-only") {
+      return { url: "data:text/javascript,export {}", shortCircuit: true };
+    }
+    if (
+      specifier === "./auth-configuration" ||
+      specifier === "./backend-auth"
+    ) {
+      return nextResolve(`${specifier}.ts`, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+test("OAuth retains the ID token on the server without exposing it in the session", async (context) => {
+  const env = {
+    ...common,
+    AUTH_MODE: "oauth",
+    OAUTH_CLIENT_ID: "test-client",
+    OAUTH_CLIENT_SECRET: "test-client-secret",
+    OAUTH_WELL_KNOWN_URL: "https://identity.example.com/discovery",
+  };
+  const previous = Object.fromEntries(
+    Object.keys(env).map((key) => [key, process.env[key]]),
+  );
+  context.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, env);
+
+  const { getAuthOptions } = await import("../lib/auth.ts");
+  const callbacks = getAuthOptions().callbacks;
+  const token = await callbacks.jwt({
+    token: {},
+    user: { id: "user-123" },
+    account: {
+      provider: "oauth",
+      id_token: "test-id-token",
+      access_token: "test-provider-access-token",
+    },
+  });
+  assert.equal(token.oauthIdToken, "test-id-token");
+  assert.equal((await callbacks.jwt({ token })).oauthIdToken, "test-id-token");
+  const session = await callbacks.session({ session: { user: {} }, token });
+  assert.equal(session.user.id, "oauth:user-123");
+  assert.equal(JSON.stringify(session).includes("test-id-token"), false);
+
+  const missing = await callbacks.jwt({
+    token: {},
+    user: { id: "user-123" },
+    account: { provider: "oauth" },
+  });
+  assert.equal(missing.oauthIdToken, undefined);
+});
 
 test("credentials mode uses backend configuration, not OAuth secrets", () => {
   const config = getAuthConfiguration({

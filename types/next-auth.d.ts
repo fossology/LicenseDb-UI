@@ -21,5 +21,6 @@ declare module "next-auth/jwt" {
     authMode?: AuthMode;
     authProvider?: string;
     backendTokens?: BackendTokens;
+    oauthIdToken?: string;
   }
 }
