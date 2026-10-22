@@ -5,6 +5,7 @@ import Image from "next/image";
 
 export type LocalIconName =
   | "alert_success_outline.svg"
+  | "arrow_left_24px.svg"
   | "arrow_right_24px.svg"
   | "chevron_down_24px.svg"
   | "chevron_right_24px.svg"
@@ -21,6 +22,7 @@ export type LocalIconName =
   | "logout_24px.svg"
   | "obligations_outline.svg"
   | "obligations_fill.svg"
+  | "plus_24px.svg"
   | "sidebar_close.svg"
   | "sidebar_open.svg"
   | "user_outline.svg"

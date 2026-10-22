@@ -2,15 +2,14 @@
 // SPDX-FileContributor: Dearsh Oberoi <dearsh.oberoi@siemens.com>
 // SPDX-License-Identifier: GPL-2.0-only
 
-import { getServerSession } from "next-auth";
 import { navigation } from "next/cache";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Dashboard } from "@/components/dashboard";
 import { ApiError } from "@/lib/api";
-import { getAuthOptions, isAuthConfigured } from "@/lib/auth";
 import { getDashboardData } from "@/lib/dashboard";
+import { getBackendSession } from "@/lib/server-session";
 import type { DashboardData } from "@/types/dashboard";
 
 export default async function DashboardPage({
@@ -29,26 +28,7 @@ export default async function DashboardPage({
 async function AuthenticatedDashboard({ locale }: { locale: string }) {
   await navigation();
   await connection();
-  const authOptions = getAuthOptions();
-  const session = isAuthConfigured()
-    ? await getServerSession({
-        ...authOptions,
-        callbacks: {
-          ...authOptions.callbacks,
-          async session(params) {
-            const userSession = await authOptions.callbacks!.session!(params);
-            return {
-              ...userSession,
-              user: { ...userSession.user, id: params.token.sub ?? "" },
-              backendAccessToken:
-                params.token.authMode === "oauth"
-                  ? params.token.oauthIdToken
-                  : params.token.backendTokens?.accessToken,
-            };
-          },
-        },
-      })
-    : null;
+  const session = await getBackendSession();
 
   if (!session?.user?.id) redirect(`/${locale}/login`);
 
