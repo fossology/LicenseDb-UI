@@ -10,7 +10,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 
-async function navigationAt(pathname, setOpenMobile = () => {}) {
+async function navigationAt(pathname) {
   const source = await readFile(
     new URL("../components/main-navigation.tsx", import.meta.url),
     "utf8",
@@ -25,6 +25,12 @@ async function navigationAt(pathname, setOpenMobile = () => {}) {
   runInNewContext(outputText, {
     exports,
     require(name) {
+      if (name === "react") {
+        return {
+          ...require("react"),
+          useState: (initial) => [initial, () => {}],
+        };
+      }
       if (name === "next-intl") {
         return { useTranslations: () => (key) => key };
       }
@@ -36,7 +42,15 @@ async function navigationAt(pathname, setOpenMobile = () => {}) {
           SidebarMenu: "SidebarMenu",
           SidebarMenuItem: "SidebarMenuItem",
           SidebarMenuButton: "SidebarMenuButton",
-          useSidebar: () => ({ setOpenMobile }),
+          SidebarMenuSub: "SidebarMenuSub",
+          SidebarMenuSubItem: "SidebarMenuSubItem",
+          SidebarMenuSubButton: "SidebarMenuSubButton",
+          useSidebar: () => ({
+            state: "expanded",
+            isMobile: false,
+            toggleSidebar() {},
+            setOpenMobile() {},
+          }),
         };
       }
       if (name === "@/components/ui/local-icon") {
@@ -48,32 +62,46 @@ async function navigationAt(pathname, setOpenMobile = () => {}) {
   return exports.MainNavigation();
 }
 
-test("navigation marks dashboard and users active only on their routes", async () => {
+test("navigation marks dashboard active only on its route", async () => {
   for (const [pathname, active] of [
-    ["/", "/"],
-    ["/users", "/users"],
-    ["/license", null],
+    ["/", true],
+    ["/license", false],
   ]) {
-    let mobileOpen = true;
-    const navigation = await navigationAt(pathname, (open) => {
-      mobileOpen = open;
-    });
+    const navigation = await navigationAt(pathname);
     assert.equal(navigation.props["aria-label"], "navigation");
     const items = navigation.props.children.props.children;
-    for (const [index, href] of ["/", "/users"].entries()) {
-      const link = items[index].props.children;
-      assert.equal(link.props.isActive, active === href);
-      assert.equal(link.props.render.props.href, href);
-      assert.equal(
-        link.props.render.props["aria-current"],
-        active === href ? "page" : undefined,
-      );
-    }
-    items[1].props.children.props.render.props.onClick();
-    assert.equal(mobileOpen, false);
-    for (const item of items.slice(2)) {
-      assert.equal(item.props.children.props["aria-disabled"], true);
-      assert.equal(item.props.children.props.render, undefined);
+    const dashboard = items[0].props.children[0];
+    assert.equal(dashboard.props.isActive, active);
+    assert.equal(dashboard.props.render.props.href, "/");
+    assert.equal(
+      dashboard.props.render.props["aria-current"],
+      active ? "page" : undefined,
+    );
+    assert.equal(items[1].props.children[0].props.render.props.href, "/users");
+    for (const item of [items[3], items[4]]) {
+      assert.equal(item.props.children[0].props["aria-disabled"], true);
+      assert.equal(item.props.children[0].props.render, undefined);
     }
   }
+});
+
+test("license navigation opens on license routes and links to each page", async () => {
+  const navigation = await navigationAt("/licenses/compare");
+  const license = navigation.props.children.props.children[2].props.children;
+  assert.equal(license[0].props.isActive, true);
+  assert.equal(license[0].props["aria-expanded"], true);
+  assert.equal(license[1].props.className, "border-l-0");
+  const links = license[1].props.children.map(
+    (item) => item.props.children.props,
+  );
+  assert.deepEqual(
+    Array.from(links, (link) => link.render.props.href),
+    [
+      "/licenses",
+      "/licenses/new",
+      "/licenses/compare",
+      "/licenses/export-import",
+    ],
+  );
+  assert.equal(links[2].render.props["aria-current"], "page");
 });
