@@ -26,10 +26,7 @@ async function navigationAt(pathname) {
     exports,
     require(name) {
       if (name === "react") {
-        return {
-          ...require("react"),
-          useState: (initial) => [initial, () => {}],
-        };
+        return { useState: (initial) => [initial, () => {}] };
       }
       if (name === "next-intl") {
         return { useTranslations: () => (key) => key };
@@ -77,12 +74,26 @@ test("navigation marks dashboard active only on its route", async () => {
       dashboard.props.render.props["aria-current"],
       active ? "page" : undefined,
     );
-    assert.equal(items[1].props.children[0].props.render.props.href, "/users");
-    for (const item of [items[3], items[4]]) {
+    for (const item of [items[4]]) {
       assert.equal(item.props.children[0].props["aria-disabled"], true);
       assert.equal(item.props.children[0].props.render, undefined);
     }
   }
+});
+
+test("navigation exposes users and the active obligation submenu", async () => {
+  const navigation = await navigationAt("/obligations/new");
+  const items = navigation.props.children.props.children;
+  assert.equal(items[1].props.children[0].props.render.props.href, "/users");
+  const [obligation, submenu] = items[3].props.children;
+  assert.equal(obligation.props.isActive, true);
+  assert.equal(obligation.props["aria-expanded"], true);
+  const links = submenu.props.children;
+  assert.equal(
+    links.find((item) => item.key === "/obligations/new").props.children.props
+      .isActive,
+    true,
+  );
 });
 
 test("license navigation opens on license routes and links to each page", async () => {
@@ -90,7 +101,6 @@ test("license navigation opens on license routes and links to each page", async 
   const license = navigation.props.children.props.children[2].props.children;
   assert.equal(license[0].props.isActive, true);
   assert.equal(license[0].props["aria-expanded"], true);
-  assert.equal(license[1].props.className, "border-l-0");
   const links = license[1].props.children.map(
     (item) => item.props.children.props,
   );

@@ -33,6 +33,7 @@ SPDX-License-Identifier: GPL-2.0-only
   --container-login: 26rem;
   --container-users-table: 43.75rem;
   --container-license-table: 68.75rem;
+  --container-obligation-table: 65.625rem;
   --color-ldb-dark: #220c26;
   --color-ldb-hover-shade: #571d5e;
   --color-ldb-light: #74167e;
@@ -88,6 +89,22 @@ SPDX-License-Identifier: GPL-2.0-only
   --color-license-ink-warning: #684805;
   --color-license-success-soft: #f7fbf8;
   --color-license-warning-soft: #fff8ec;
+  --color-obligation-classification-green: #27833b;
+  --color-obligation-classification-yellow: #f9d735;
+  --color-obligation-classification-orange: #ed8b00;
+  --color-obligation-classification-red: #d7242c;
+  --color-obligation-surface-muted: #eeeeef;
+  --color-obligation-accent-surface: #fcf6fd;
+  --color-obligation-accent-selected: #f2d5f5;
+  --color-obligation-success-surface: #edfaee;
+  --color-obligation-success-border: #75aa80;
+  --color-obligation-success-text: #23672e;
+  --color-obligation-warning-surface: #fff8ec;
+  --color-obligation-warning-border: #e1b24d;
+  --color-obligation-warning-text: #795008;
+  --color-obligation-error-surface: #ffeaec;
+  --color-obligation-error-border: #f0c6ca;
+  --color-obligation-error-text: #a4232d;
   --color-secondary-hover: color-mix(
     in oklch,
     var(--secondary),
