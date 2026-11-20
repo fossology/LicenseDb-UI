@@ -21,6 +21,7 @@
     "manageClients": "Manage Clients",
     "collapseSidebar": "Collapse Sidebar",
     "expandSidebar": "Expand Sidebar",
+    "navigation": "Main navigation",
     "user": "User",
     "profileLabel": "{name}, user profile",
     "openSidebar": "Open sidebar"
