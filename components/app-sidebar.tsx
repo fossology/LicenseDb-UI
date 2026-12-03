@@ -4,9 +4,10 @@
 
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -64,10 +65,12 @@ export function AppSidebar({
   authConfigured,
   authMode,
   providerName,
+  children,
 }: {
   authConfigured: boolean;
   authMode: AuthMode | null;
   providerName: string;
+  children: ReactNode;
 }) {
   const t = useTranslations("Sidebar");
   const { data: session } = useSession();
@@ -107,6 +110,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
+                  aria-disabled="true"
                   tooltip={t("users")}
                   className="h-10 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white"
                 >
@@ -117,6 +121,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
+                  aria-disabled="true"
                   tooltip={t("license")}
                   className="h-10 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white"
                 >
@@ -128,6 +133,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
+                  aria-disabled="true"
                   tooltip={t("obligation")}
                   className="h-10 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white"
                 >
@@ -139,6 +145,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
+                  aria-disabled="true"
                   tooltip={t("manageClients")}
                   className="h-10 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white"
                 >
@@ -163,19 +170,18 @@ export function AppSidebar({
                 <summary
                   className="flex min-h-[4.5rem] w-full min-w-0 cursor-pointer list-none items-center gap-3 rounded-md bg-[#57215e] px-3 py-2.5 text-left text-white transition-colors hover:bg-[#64266c] group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&::-webkit-details-marker]:hidden"
                   aria-label={t("profileLabel", {
-                    name: profileName ?? t("admin"),
-                    role: t("admin"),
+                    name: profileName ?? t("user"),
                   })}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#35113b] text-xl font-medium text-white">
-                    {(profileName ?? t("admin")).charAt(0).toUpperCase()}
+                    {(profileName ?? t("user")).charAt(0).toUpperCase()}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-sm font-medium">
-                      {profileName ?? t("admin")}
+                      {profileName ?? t("user")}
                     </span>
                     <span className="mt-0.5 text-xs text-[#ddc7e1]">
-                      {t("admin")}
+                      {t("user")}
                     </span>
                   </span>
                   <ChevronDown className="size-4 shrink-0 transition-transform group-open/profile:rotate-180 group-data-[collapsible=icon]:hidden" />
@@ -215,6 +221,7 @@ export function AppSidebar({
             title={t("openSidebar")}
             className="fixed top-4 left-4 z-20 md:hidden"
           />
+          {children}
         </main>
       </SidebarProvider>
     </TooltipProvider>

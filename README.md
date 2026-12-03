@@ -97,6 +97,8 @@ Swagger spec does not document the token/header contract for `/users/oidc`, or h
 provider tokens are accepted by protected LicenseDB APIs. No backend OAuth token
 exchange or user provisioning is guessed here. That contract must be confirmed
 before wiring OAuth users into backend domain operations.
+The dashboard can read public backend endpoints after OAuth sign-in, as described
+below; this does not authenticate or authorize the user with the backend.
 
 `lib/auth.ts` owns the provider configuration. NextAuth's handlers are exposed at
 `/api/auth/[...nextauth]`. The header supports sign-in/sign-out and preserves the
@@ -116,6 +118,21 @@ using `getServerSession(getAuthOptions())` in Server Components with Cache Compo
 keep the session read inside a Suspense boundary, not at the top of a layout.
 
 ## Data Fetching
+
+The app shell is shared, but dashboard data is loaded only by the dashboard
+page, after authentication. Its runtime work waits until navigation rather than
+running during prefetch. It requests the dashboard summary and the latest seven
+audits from the backend with `no-store`; future pages should load their own data
+and authenticate their own protected operations. The shared layout is not an
+authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
+counts are shown as unavailable rather than as zero.
+
+When an OAuth session has no backend token, the dashboard first requests
+`/apiCollection` with `no-store` and only loads data if both dashboard and audit
+GET endpoints are advertised as public. Missing, invalid, or protected entries
+fail closed. These endpoints are public to anyone who can reach the backend;
+frontend sign-in does not protect them. Protected OAuth API access still requires
+a backend token and authorization contract.
 
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`
