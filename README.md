@@ -92,11 +92,12 @@ or `https://YOUR_ORIGIN/api/auth/callback/oauth` in production. ID-token claims 
 a stable `sub` or `id`; `OAUTH_PROFILE_ID_CLAIM` can select another top-level claim.
 Optional `name`, `email`, and `picture` are mapped into the session.
 
-OAuth mode authenticates the frontend through the identity provider. The supplied
-Swagger spec does not document the token/header contract for `/users/oidc`, or how
-provider tokens are accepted by protected LicenseDB APIs. No backend OAuth token
-exchange or user provisioning is guessed here. That contract must be confirmed
-before wiring OAuth users into backend domain operations.
+OAuth mode authenticates the frontend through the identity provider. For the
+dashboard, it forwards the provider ID token, matching the legacy LicenseDB UI;
+credentials mode forwards the backend access token. User provisioning and role
+checks remain the backend's responsibility. The backend must validate the token
+issuer, signature, expiry, and intended audience before protected access; ID
+tokens are intended for the client, not as general-purpose API access tokens.
 
 `lib/auth.ts` owns the provider configuration. NextAuth's handlers are exposed at
 `/api/auth/[...nextauth]`. The header supports sign-in/sign-out and preserves the
@@ -116,6 +117,19 @@ using `getServerSession(getAuthOptions())` in Server Components with Cache Compo
 keep the session read inside a Suspense boundary, not at the top of a layout.
 
 ## Data Fetching
+
+The app shell is shared, but dashboard data is loaded only by the dashboard
+page, after authentication. Its runtime work waits until navigation rather than
+running during prefetch. It requests the dashboard summary and the latest seven
+audits from the backend with `no-store`; future pages should load their own data
+and authenticate their own protected operations. The shared layout is not an
+authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
+counts are shown as unavailable rather than as zero.
+
+The dashboard sends the sign-in token to both endpoints, without requesting
+`/apiCollection`. If the token is missing, it does not call the backend. OAuth
+ID-token refresh is not implemented; sign in again when the token expires.
+Endpoints configured as public remain accessible directly without frontend login.
 
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`

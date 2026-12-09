@@ -59,6 +59,8 @@ export function getAuthOptions(): NextAuthOptions {
           token.authMode = config.mode ?? undefined;
           token.authProvider = providerKey;
           token.backendTokens = user.backendTokens;
+          token.oauthIdToken =
+            config.mode === "oauth" ? account.id_token : undefined;
         }
         if (
           token.authMode !== config.mode ||
