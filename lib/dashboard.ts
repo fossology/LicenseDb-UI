@@ -25,7 +25,7 @@ export async function getDashboardData(
       cache: "no-store",
     }),
     fetchJson<{ data?: BackendAudit[] | null }>(
-      `${apiUrl}/audits?limit=7&page=1`,
+      `${apiUrl}/audits?limit=8&page=1`,
       {
         headers,
         cache: "no-store",

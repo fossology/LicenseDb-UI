@@ -16,6 +16,74 @@ SPDX-License-Identifier: GPL-2.0-only
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --text-xs: calc(0.75rem * 1.125);
+  --text-sm: calc(0.875rem * 1.125);
+  --text-base: calc(1rem * 1.125);
+  --text-lg: calc(1.125rem * 1.125);
+  --text-xl: calc(1.25rem * 1.125);
+  --text-2xl: calc(1.5rem * 1.125);
+  --text-3xl: calc(1.875rem * 1.125);
+  --text-4xl: calc(2.25rem * 1.125);
+  --text-5xl: calc(3rem * 1.125);
+  --text-6xl: calc(3.75rem * 1.125);
+  --text-7xl: calc(4.5rem * 1.125);
+  --text-8xl: calc(6rem * 1.125);
+  --text-9xl: calc(8rem * 1.125);
+  --width-login-rail: 32%;
+  --container-login: 26rem;
+  --color-ldb-dark: #220c26;
+  --color-ldb-hover-shade: #571d5e;
+  --color-ldb-light: #74167e;
+  --color-ldb-shell: var(--color-ldb-dark);
+  --color-ldb-surface: var(--color-ldb-dark);
+  --color-ldb-input: var(--color-ldb-dark);
+  --color-ldb-popover: var(--color-ldb-dark);
+  --color-ldb-highlight: var(--color-ldb-light);
+  --color-ldb-hover: var(--color-ldb-hover-shade);
+  --color-ldb-profile: var(--color-ldb-light);
+  --color-ldb-profile-hover: var(--color-ldb-hover-shade);
+  --color-ldb-avatar: var(--color-ldb-dark);
+  --color-ldb-border: var(--color-ldb-light);
+  --color-ldb-control-border: var(--color-ldb-light);
+  --color-ldb-text: #ffffff;
+  --color-ldb-text-active: #ffffff;
+  --color-ldb-text-secondary: #f3f4f6;
+  --color-ldb-text-muted: #d1d5db;
+  --color-ldb-text-subtle: #9ca3af;
+  --color-ldb-text-highlight: #ffffff;
+  --color-ldb-accent: var(--color-ldb-light);
+  --color-ldb-accent-hover: var(--color-ldb-hover-shade);
+  --color-ldb-accent-strong: var(--color-ldb-light);
+  --color-ldb-accent-soft: var(--color-ldb-dark);
+  --color-ldb-focus: var(--color-ldb-light);
+  --color-ldb-error: #ff9aaa;
+  --color-ldb-placeholder: #9ca3af;
+  --color-ldb-description: #d1d5db;
+  --color-ldb-copyright: #9ca3af;
+  --color-dashboard-ink: var(--color-ldb-dark);
+  --color-dashboard-heading: var(--color-ldb-dark);
+  --color-dashboard-value: var(--color-ldb-dark);
+  --color-dashboard-title: var(--color-ldb-dark);
+  --color-dashboard-label: #6b7280;
+  --color-dashboard-border: #d1d5db;
+  --color-dashboard-header-border: #d1d5db;
+  --color-dashboard-divider: #d1d5db;
+  --color-dashboard-input-border: #d1d5db;
+  --color-dashboard-input-text: #4b5563;
+  --color-dashboard-row: var(--color-ldb-dark);
+  --color-dashboard-muted: #6b7280;
+  --color-dashboard-risk: #6b7280;
+  --color-dashboard-risk-value: #4b5563;
+  --color-secondary-hover: color-mix(
+    in oklch,
+    var(--secondary),
+    var(--foreground) 5%
+  );
+  --radius-button-xs: min(var(--radius-md), 10px);
+  --radius-button-sm: min(var(--radius-md), 12px);
+  --shadow-sidebar-outline: 0 0 0 1px var(--sidebar-border);
+  --shadow-sidebar-accent-outline: 0 0 0 1px var(--sidebar-accent);
+  --tooltip-arrow-offset: calc(-50% - 2px);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -138,14 +206,20 @@ SPDX-License-Identifier: GPL-2.0-only
 .licensedb-sidebar {
   --sidebar-width: 17.25rem;
   --sidebar-width-icon: 4.75rem;
-  --sidebar: #1a0b1e;
-  --sidebar-foreground: #f3e9f4;
-  --sidebar-border: #48234e;
-  --sidebar-accent: #35163a;
-  --sidebar-accent-foreground: #fff8ff;
-  --sidebar-primary: #75247d;
-  --sidebar-primary-foreground: #fff8ff;
-  --sidebar-ring: #c982d1;
+  --sidebar: var(--color-ldb-dark);
+  --sidebar-foreground: #ffffff;
+  --sidebar-border: var(--color-ldb-light);
+  --sidebar-accent: var(--color-ldb-light);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-primary: var(--color-ldb-light);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: var(--color-ldb-light);
+  --sidebar-profile-menu-max-height: calc(100svh - 10rem);
+  --sidebar-profile-menu-width: calc(var(--sidebar-width) - 2rem);
+  font-family: var(--font-geist-sans);
+}
+
+.login-font {
   font-family: var(--font-geist-sans);
 }
 
