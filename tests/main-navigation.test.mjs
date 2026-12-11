@@ -38,6 +38,9 @@ async function navigationAt(pathname) {
           SidebarMenuButton: "SidebarMenuButton",
         };
       }
+      if (name === "@/components/ui/local-icon") {
+        return { LocalIcon: "LocalIcon" };
+      }
       return require(name);
     },
   });

@@ -10,7 +10,7 @@ import { getAuthConfiguration } from "@/lib/auth-configuration";
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense
-      fallback={<main className="min-h-svh bg-[#100712]" aria-busy="true" />}
+      fallback={<main className="min-h-svh bg-white" aria-busy="true" />}
     >
       <AppShell>{children}</AppShell>
     </Suspense>

@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useState, SubmitEvent } from "react";
-import { LogIn, LogOut, X } from "lucide-react";
+import { LocalIcon } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import type { AuthMode } from "@/lib/auth-configuration";
@@ -93,7 +93,7 @@ export function AppControls({
     <header
       className={
         sidebar
-          ? "flex w-full flex-col items-stretch gap-3 border-0 p-0 text-xs"
+          ? "flex w-full flex-col items-stretch gap-3 border-0 p-0 text-sm"
           : "flex w-full flex-wrap items-center justify-between gap-4 border-b border-zinc-200 p-4 text-sm dark:border-zinc-800"
       }
     >
@@ -116,15 +116,23 @@ export function AppControls({
           title={!authConfigured ? t("unavailable") : undefined}
           className={
             sidebar
-              ? "flex items-center justify-center gap-2 rounded border border-[#69436f] px-3 py-2 text-[#f3e9f4] disabled:cursor-not-allowed disabled:opacity-50"
+              ? "flex items-center justify-center gap-2 rounded border border-ldb-control-border px-3 py-2 text-ldb-text disabled:cursor-not-allowed disabled:opacity-50"
               : "flex items-center gap-2 rounded border border-zinc-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700"
           }
           onClick={authenticate}
         >
           {authenticated ? (
-            <LogOut size={16} aria-hidden="true" />
+            <LocalIcon
+              name="logout_24px.svg"
+              size={16}
+              className={sidebar ? "brightness-0 invert" : undefined}
+            />
           ) : (
-            <LogIn size={16} aria-hidden="true" />
+            <LocalIcon
+              name="login_24px.svg"
+              size={16}
+              className={sidebar ? "brightness-0 invert" : undefined}
+            />
           )}
           {status === "loading"
             ? t("loading")
@@ -168,9 +176,13 @@ export function AppControls({
           <button
             type="submit"
             disabled={pending}
-            className="flex items-center justify-center gap-2 rounded border border-[#69436f] px-3 py-2 disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded border border-ldb-control-border px-3 py-2 disabled:opacity-50"
           >
-            <LogIn size={16} aria-hidden="true" />
+            <LocalIcon
+              name="login_24px.svg"
+              size={16}
+              className="brightness-0 invert"
+            />
             {pending ? t("signingIn") : t("signIn")}
           </button>
           <button
@@ -183,9 +195,13 @@ export function AppControls({
             }}
             aria-label={t("cancel")}
             title={t("cancel")}
-            className="flex h-10 w-10 items-center justify-center rounded border border-[#69436f]"
+            className="flex h-10 w-10 items-center justify-center rounded border border-ldb-control-border"
           >
-            <X size={16} aria-hidden="true" />
+            <LocalIcon
+              name="close_24px.svg"
+              size={16}
+              className="brightness-0 invert"
+            />
           </button>
           {invalidCredentials && (
             <p role="alert" className="w-full">

@@ -3,14 +3,10 @@
 
 "use client";
 
-import {
-  FileText,
-  MessageSquareMore,
-  ShieldCheck,
-  UsersRound,
-} from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { toRiskSegments } from "@/lib/dashboard-data";
 import { formatTimestamp } from "@/lib/utils";
@@ -24,7 +20,7 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
 
   if (!data) {
     return (
-      <div className="min-h-svh bg-[#f7f7f8] p-8 pl-16 text-[#26212a] md:pl-8">
+      <div className="min-h-svh p-5 text-dashboard-ink md:pl-5">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
         <div role="alert" className="mt-6">
           <p>{t("unavailable")}</p>
@@ -44,22 +40,28 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
     {
       label: t("licenses"),
       value: data?.licensesCount,
-      icon: FileText,
+      icon: "licenses_outline.svg",
+      action: t("viewLicenses"),
+      target: "licenses",
     },
     {
       label: t("obligations"),
       value: data?.obligationsCount,
-      icon: ShieldCheck,
+      icon: "obligations_outline.svg",
+      action: t("viewObligations"),
+      target: "obligations",
     },
     {
       label: t("users"),
       value: data?.usersCount,
-      icon: UsersRound,
+      icon: "clients_outline.svg",
+      action: t("viewUsers"),
+      target: "users",
     },
     {
       label: t("licenseChanges"),
       value: data?.monthlyLicenseChangesCount,
-      icon: MessageSquareMore,
+      icon: "file_edit_24px.svg",
     },
   ];
   const changeTypes = [
@@ -81,40 +83,60 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
   );
 
   return (
-    <div className="min-h-svh bg-[#f7f7f8] text-[#26212a]">
-      <header className="flex min-h-16 items-center justify-between gap-4 border-b border-[#e5e1e6] bg-white py-3 pr-5 pl-16 md:px-8">
-        <h1 className="text-xl font-semibold text-[#221b25]">{t("title")}</h1>
-      </header>
+    <div className="min-h-svh text-dashboard-ink">
+      <div className="px-8 pt-2">
+        <header className="flex min-h-16 items-center justify-between gap-4 border-b">
+          <h1 className="text-2xl font-semibold text-dashboard-heading">
+            {t("title")}
+          </h1>
+        </header>
+      </div>
 
-      <div className="mx-auto w-full max-w-7xl p-5 sm:p-8">
+      <div className="w-full p-8">
         <section
           aria-label={t("summary")}
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         >
-          {metrics.map(({ label, value, icon: Icon }) => (
+          {metrics.map(({ label, value, icon, action, target }) => (
             <article
               key={label}
-              className="min-h-28 rounded-md border border-[#e2dde3] bg-white p-4 shadow-sm"
+              className="flex min-h-36 flex-col justify-between rounded-md border border-dashboard-border bg-white p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-lg font-semibold leading-none text-[#211a24]">
+                  <p className="text-xl font-semibold leading-none text-dashboard-value">
                     {value ?? "-"}
                   </p>
-                  <p className="mt-1 text-xs text-[#756b78]">{label}</p>
+                  <p className="mt-1 text-base text-dashboard-label">{label}</p>
                 </div>
-                <span className="flex size-8 items-center justify-center rounded bg-[#7b1a89] text-white">
-                  <Icon aria-hidden="true" className="size-4" />
+                <span className="flex size-12 items-center justify-center rounded bg-ldb-hover text-white">
+                  <LocalIcon
+                    name={icon as LocalIconName}
+                    size={22}
+                    className="size-6 brightness-0 invert"
+                  />
                 </span>
               </div>
+              {action && target ? (
+                <Link
+                  href={`#${target}`}
+                  className="mt-3 flex items-center gap-1.5 border-t border-dashboard-divider pt-2.5 text-md font-medium text-ldb-light hover:text-ldb-hover-shade focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus"
+                >
+                  {action}
+                  <LocalIcon name="arrow_right_24px.svg" size={14} />
+                </Link>
+              ) : null}
             </article>
           ))}
         </section>
 
         <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-          <article className="overflow-hidden rounded-md border border-[#e2dde3] bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eeeaf0] px-4 py-3">
-              <h2 className="text-sm font-semibold text-[#29232c]">
+          <article
+            id="recent-changes"
+            className="overflow-hidden rounded-md border border-dashboard-border bg-white"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashboard-divider px-4 py-3">
+              <h2 className="text-lg font-semibold text-dashboard-title">
                 {t("recentChanges")}
               </h2>
               <label className="relative">
@@ -122,7 +144,7 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                 <select
                   value={selectedType}
                   onChange={(event) => setSelectedType(event.target.value)}
-                  className="h-7 rounded border border-[#d8d2da] bg-white px-2 text-xs text-[#5e5661] outline-none focus:border-[#7b1a89] focus:ring-2 focus:ring-[#7b1a89]/15"
+                  className="h-8 rounded border border-dashboard-input-border bg-white px-2 text-base text-dashboard-input-text outline-none focus:border-ldb-accent-strong focus:ring-2 focus:ring-ldb-accent-strong/15"
                 >
                   <option value="all">{t("allTypes")}</option>
                   {changeTypes.map((type) => (
@@ -133,34 +155,28 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                 </select>
               </label>
             </div>
-            <p className="px-4 pt-3 text-xs text-[#756b78]">
-              {t("recentChangesScope")}
-            </p>
             {recentChanges.length ? (
-              <ul className="divide-y divide-[#eeeaf0] px-4">
+              <ul className="divide-y divide-dashboard-divider px-4">
                 {recentChanges.map((change, index) => (
                   <li
                     key={`${change.actor}-${change.timestamp}-${index}`}
                     className="flex items-center gap-3 py-2.5"
                   >
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#f5e8f7] text-[#7b1a89]">
-                      <MessageSquareMore
-                        aria-hidden="true"
-                        className="size-3"
-                      />
+                    <span className="flex size-6 shrink-0 items-center justify-center">
+                      <LocalIcon name="history_24px.svg" size={20} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-[#312a34]">
+                      <p className="truncate text-base font-medium text-dashboard-row">
                         {change.actor ?? t("unknownUser")}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#8b828d]">
+                      <p className="mt-0.5 text-base text-dashboard-muted">
                         {t("changedEntity", {
                           entity: change.type ?? t("item"),
                         })}
                       </p>
                     </div>
                     <time
-                      className="text-right text-[10px] leading-4 text-[#8b828d]"
+                      className="text-right text-base leading-6 text-dashboard-muted"
                       dateTime={change.timestamp ?? undefined}
                     >
                       {formatTimestamp(change.timestamp, locale)} UTC
@@ -169,22 +185,25 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-6 text-sm text-[#756b78]">
+              <p className="px-4 py-6 text-base text-dashboard-label">
                 {t("noRecentChanges")}
               </p>
             )}
           </article>
 
-          <article className="rounded-md border border-[#e2dde3] bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-[#29232c]">
+          <article
+            id="license-distribution"
+            className="rounded-md border border-dashboard-border bg-white p-4"
+          >
+            <h2 className="text-lg font-semibold text-dashboard-title">
               {data.riskLicenseFrequency
                 ? t("licensesTotal", { count: riskTotal })
                 : t("riskDistribution")}
             </h2>
-            <div className="mx-auto mt-4 grid max-w-xs justify-items-center">
+            <div className="mx-auto mt-4 grid w-full max-w-md justify-items-center">
               <svg
                 viewBox="0 0 42 42"
-                className="size-44 -rotate-90"
+                className="aspect-square w-full -rotate-90"
                 role="img"
                 aria-label={
                   data.riskLicenseFrequency
@@ -197,7 +216,7 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                   cy="21"
                   r="15.9155"
                   fill="none"
-                  stroke="#f0eef1"
+                  stroke="#b6a0a0"
                   strokeWidth="7"
                 />
                 {licenseSegments.map((segment, index) => {
@@ -227,23 +246,23 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                   {licenseSegments.map((segment) => (
                     <li
                       key={segment.risk}
-                      className="flex items-center justify-between gap-3 text-[11px] text-[#6b626e]"
+                      className="flex items-center justify-between gap-3 text-base text-dashboard-risk"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span
-                          className="size-2 shrink-0 rounded-full"
+                          className="h-6 w-9 shrink-0 rounded-sm"
                           style={{ backgroundColor: segment.color }}
                         />
                         {t("riskLevel", { risk: segment.risk })}
                       </span>
-                      <span className="shrink-0 text-[#514855]">
+                      <span className="shrink-0 text-dashboard-risk-value">
                         {segment.count} ({segment.percentage.toFixed(1)}%)
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-xs text-[#756b78]">
+                <p className="mt-3 text-base text-dashboard-label">
                   {t("noLicenseDistribution")}
                 </p>
               )}

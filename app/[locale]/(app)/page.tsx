@@ -20,9 +20,7 @@ export default async function DashboardPage({
 }) {
   const { locale } = await params;
   return (
-    <Suspense
-      fallback={<div className="min-h-svh bg-[#f7f7f8]" aria-busy="true" />}
-    >
+    <Suspense fallback={<div className="min-h-svh" aria-busy="true" />}>
       <AuthenticatedDashboard locale={locale} />
     </Suspense>
   );

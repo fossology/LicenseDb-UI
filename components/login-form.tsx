@@ -8,7 +8,7 @@ import { signIn } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useState, type SubmitEvent } from "react";
-import { ArrowRight, KeyRound, LoaderCircle, UserRound } from "lucide-react";
+import { LocalIcon } from "@/components/ui/local-icon";
 import type { AuthMode } from "@/lib/auth-configuration";
 
 export function LoginForm({
@@ -71,24 +71,27 @@ export function LoginForm({
   if (authMode === "credentials") {
     return (
       <form onSubmit={submitCredentials} className="space-y-5">
-        <label className="block space-y-2 text-sm font-medium text-[#f3e9f4]">
+        <label className="block space-y-2 text-sm font-medium text-ldb-text">
           <span>{t("username")}</span>
-          <span className="flex h-11 items-center gap-3 rounded-md border border-[#69436f] bg-[#17091b] px-3 focus-within:border-[#c982d1] focus-within:ring-2 focus-within:ring-[#c982d1]/30">
-            <UserRound aria-hidden="true" className="size-4 text-[#bda9c1]" />
+          <span className="flex h-11 items-center gap-3 rounded-md border border-ldb-control-border bg-ldb-input px-3 focus-within:border-ldb-focus focus-within:ring-2 focus-within:ring-ldb-focus/30">
+            <LocalIcon
+              name="user_outline.svg"
+              size={16}
+              className="brightness-0 invert opacity-70"
+            />
             <input
               name="username"
               autoComplete="username"
               required
               maxLength={254}
               disabled={!authConfigured || pending}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#8d7b91]"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ldb-placeholder"
             />
           </span>
         </label>
-        <label className="block space-y-2 text-sm font-medium text-[#f3e9f4]">
+        <label className="block space-y-2 text-sm font-medium text-ldb-text">
           <span>{t("password")}</span>
-          <span className="flex h-11 items-center gap-3 rounded-md border border-[#69436f] bg-[#17091b] px-3 focus-within:border-[#c982d1] focus-within:ring-2 focus-within:ring-[#c982d1]/30">
-            <KeyRound aria-hidden="true" className="size-4 text-[#bda9c1]" />
+          <span className="flex h-11 items-center gap-3 rounded-md border border-ldb-control-border bg-ldb-input px-3 focus-within:border-ldb-focus focus-within:ring-2 focus-within:ring-ldb-focus/30">
             <input
               name="password"
               type="password"
@@ -96,29 +99,36 @@ export function LoginForm({
               required
               maxLength={4096}
               disabled={!authConfigured || pending}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#8d7b91]"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ldb-placeholder"
             />
           </span>
         </label>
         {error && (
-          <p role="alert" className="text-sm text-[#ff9aaa]">
+          <p role="alert" className="text-sm text-ldb-error">
             {error === "credentials" ? t("invalidCredentials") : t("error")}
           </p>
         )}
         {!authConfigured && (
-          <p role="status" className="text-sm text-[#ddc7e1]">
+          <p role="status" className="text-sm text-ldb-text-muted">
             {t("unavailable")}
           </p>
         )}
         <button
           type="submit"
           disabled={!authConfigured || pending}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#75247d] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#852b8e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c982d1] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ldb-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-ldb-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? (
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+            />
           ) : (
-            <ArrowRight aria-hidden="true" className="size-4" />
+            <LocalIcon
+              name="arrow_right_24px.svg"
+              size={16}
+              className="brightness-0 invert"
+            />
           )}
           {pending ? t("signingIn") : t("submit")}
         </button>
@@ -130,12 +140,12 @@ export function LoginForm({
     return (
       <div className="space-y-5">
         {error && (
-          <p role="alert" className="text-sm text-[#ff9aaa]">
+          <p role="alert" className="text-sm text-ldb-error">
             {t("error")}
           </p>
         )}
         {!authConfigured && (
-          <p role="status" className="text-sm text-[#ddc7e1]">
+          <p role="status" className="text-sm text-ldb-text-muted">
             {t("unavailable")}
           </p>
         )}
@@ -143,12 +153,19 @@ export function LoginForm({
           type="button"
           disabled={!authConfigured || pending}
           onClick={submitOAuth}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#75247d] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#852b8e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c982d1] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ldb-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-ldb-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? (
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+            />
           ) : (
-            <ArrowRight aria-hidden="true" className="size-4" />
+            <LocalIcon
+              name="arrow_right_24px.svg"
+              size={16}
+              className="brightness-0 invert"
+            />
           )}
           {pending
             ? t("signingIn")
@@ -159,7 +176,7 @@ export function LoginForm({
   }
 
   return (
-    <p role="status" className="text-sm text-[#ddc7e1]">
+    <p role="status" className="text-sm text-ldb-text-muted">
       {t("unavailable")}
     </p>
   );

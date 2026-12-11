@@ -6,14 +6,9 @@
 
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import type { ReactNode } from "react";
-import {
-  ChevronDown,
-  Cog,
-  Lightbulb,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { LocalIcon } from "@/components/ui/local-icon";
 import {
   Sidebar,
   SidebarContent,
@@ -48,9 +43,13 @@ function CollapseControl({
       type="button"
       tooltip={label}
       onClick={toggleSidebar}
-      className="h-9 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white"
+      className="h-9 text-ldb-text-secondary hover:bg-ldb-hover hover:text-white group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-2!"
     >
-      {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+      <LocalIcon
+        name={collapsed ? "sidebar_open.svg" : "sidebar_close.svg"}
+        size={24}
+        className="shrink-0"
+      />
       <span>{label}</span>
     </SidebarMenuButton>
   );
@@ -73,25 +72,24 @@ export function AppSidebar({
 
   return (
     <TooltipProvider delay={0}>
-      <SidebarProvider className="licensedb-sidebar min-h-svh bg-[#100712]">
-        <Sidebar collapsible="icon" className="border-[#48234e]">
+      <SidebarProvider className="licensedb-sidebar min-h-svh">
+        <Sidebar collapsible="icon" className="border-ldb-border">
           <SidebarHeader className="gap-4 px-4 pt-6 pb-4">
             <div className="flex h-10 items-center gap-2.5 overflow-hidden px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              <span
+              <Image
+                src="/ldb.ico"
+                alt=""
                 aria-hidden="true"
-                className="relative flex size-6 shrink-0 items-end justify-start text-[#ff334f]"
-              >
-                <Lightbulb className="size-5" strokeWidth={2.8} />
-                <Cog
-                  className="absolute top-0 right-0 size-2.5 fill-[#1a0b1e]"
-                  strokeWidth={3}
-                />
-              </span>
-              <span className="truncate text-[25px] leading-none font-semibold text-white group-data-[collapsible=icon]:hidden">
+                width={20}
+                height={20}
+                unoptimized
+                className="size-8 shrink-0"
+              />
+              <span className="truncate text-2xl leading-none font-semibold text-white group-data-[collapsible=icon]:hidden">
                 LicenseDb
               </span>
             </div>
-            <SidebarSeparator className="mx-0 w-full bg-[#48234e]" />
+            <SidebarSeparator className="mx-0 w-full bg-ldb-border" />
           </SidebarHeader>
 
           <SidebarContent className="px-3">
@@ -110,25 +108,28 @@ export function AppSidebar({
             {session?.user?.id ? (
               <details className="group/profile relative">
                 <summary
-                  className="flex min-h-[4.5rem] w-full min-w-0 cursor-pointer list-none items-center gap-3 rounded-md bg-[#57215e] px-3 py-2.5 text-left text-white transition-colors hover:bg-[#64266c] group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&::-webkit-details-marker]:hidden"
+                  className="flex min-h-18 w-full min-w-0 cursor-pointer list-none items-center gap-3 rounded-md bg-ldb-profile px-3 py-2.5 text-left text-white transition-colors hover:bg-ldb-profile-hover group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&::-webkit-details-marker]:hidden"
                   aria-label={t("profileLabel", {
                     name: profileName ?? t("user"),
                   })}
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#35113b] text-xl font-medium text-white">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ldb-avatar text-xl font-medium text-white">
                     {(profileName ?? t("user")).charAt(0).toUpperCase()}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-sm font-medium">
+                    <span className="truncate text-base font-medium">
                       {profileName ?? t("user")}
                     </span>
-                    <span className="mt-0.5 text-xs text-[#ddc7e1]">
+                    <span className="mt-0.5 text-sm text-ldb-text-muted">
                       {t("user")}
                     </span>
                   </span>
-                  <ChevronDown className="size-4 shrink-0 transition-transform group-open/profile:rotate-180 group-data-[collapsible=icon]:hidden" />
+                  <LocalIcon
+                    name="chevron_down_24px.svg"
+                    className="size-4 shrink-0 transition-transform group-open/profile:rotate-180 group-data-[collapsible=icon]:hidden"
+                  />
                 </summary>
-                <div className="absolute bottom-full left-0 z-50 mb-2 max-h-[calc(100svh-10rem)] w-[calc(17.25rem-2rem)] overflow-y-auto rounded-md border border-[#48234e] bg-[#27102d] p-3 shadow-xl group-data-[collapsible=icon]:hidden">
+                <div className="absolute bottom-full left-0 z-50 mb-2 max-h-(--sidebar-profile-menu-max-height) w-(--sidebar-profile-menu-width) overflow-y-auto rounded-md border border-ldb-border bg-ldb-popover p-3 shadow-xl group-data-[collapsible=icon]:hidden">
                   <AppControls
                     authConfigured={authConfigured}
                     authMode={authMode}
@@ -147,8 +148,8 @@ export function AppSidebar({
                 />
               </div>
             )}
-            <SidebarSeparator className="mx-0 w-full bg-[#48234e]" />
-            <div className="truncate px-2 text-center text-xs text-[#bda9c1] group-data-[collapsible=icon]:px-0">
+            <SidebarSeparator className="mx-0 w-full bg-ldb-border" />
+            <div className="truncate px-2 text-center text-sm text-ldb-text-subtle group-data-[collapsible=icon]:px-0">
               2.0.0
               <span className="group-data-[collapsible=icon]:hidden">
                 &nbsp;© 2026&nbsp; LicenseDb
@@ -157,7 +158,7 @@ export function AppSidebar({
           </SidebarFooter>
         </Sidebar>
 
-        <main className="relative min-h-svh flex-1 bg-[#100712]">
+        <main className="relative min-h-svh flex-1 bg-white">
           <SidebarTrigger
             aria-label={t("openSidebar")}
             title={t("openSidebar")}

@@ -40,7 +40,7 @@ test("server dashboard loader authenticates both backend requests", async (conte
   assert.equal(data.licensesCount, 3);
   assert.equal(data.recentChanges[0].actor, "alice");
   assert.deepEqual(requests.map((request) => request.url).sort(), [
-    "https://backend.example/api/audits?limit=7&page=1",
+    "https://backend.example/api/audits?limit=8&page=1",
     "https://backend.example/api/dashboard",
   ]);
   for (const { options } of requests) {

@@ -11,6 +11,6 @@ SPDX-FileCopyrightText = "© Fossology contributors"
 SPDX-License-Identifier = "FSFAP"
 
 [[annotations]]
-path = "public/icons/*.svg"
+path = "public/**"
 SPDX-FileCopyrightText = "© Fossology contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"

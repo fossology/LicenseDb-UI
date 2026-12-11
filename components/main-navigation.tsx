@@ -3,17 +3,9 @@
 
 "use client";
 
-import {
-  ChevronRight,
-  FileCheck2,
-  LayoutDashboard,
-  ScrollText,
-  UserRound,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
+import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -23,16 +15,36 @@ import {
 type NavigationItem = {
   key: "dashboard" | "users" | "license" | "obligation" | "manageClients";
   href?: "/";
-  icon: LucideIcon;
+  icon: LocalIconName;
+  activeIcon: LocalIconName;
   hasSubmenu?: boolean;
 };
 
 const navigationItems: readonly NavigationItem[] = [
-  { key: "dashboard", href: "/", icon: LayoutDashboard },
-  { key: "users", icon: UserRound },
-  { key: "license", icon: ScrollText, hasSubmenu: true },
-  { key: "obligation", icon: FileCheck2, hasSubmenu: true },
-  { key: "manageClients", icon: UsersRound },
+  {
+    key: "dashboard",
+    href: "/",
+    icon: "dashboard_outline.svg",
+    activeIcon: "dashboard_fill.svg",
+  },
+  { key: "users", icon: "user_outline.svg", activeIcon: "user_fill.svg" },
+  {
+    key: "license",
+    icon: "licenses_outline.svg",
+    activeIcon: "licenses_fill.svg",
+    hasSubmenu: true,
+  },
+  {
+    key: "obligation",
+    icon: "obligations_outline.svg",
+    activeIcon: "obligations_fill.svg",
+    hasSubmenu: true,
+  },
+  {
+    key: "manageClients",
+    icon: "clients_outline.svg",
+    activeIcon: "clients_fill.svg",
+  },
 ];
 
 export function MainNavigation() {
@@ -42,11 +54,11 @@ export function MainNavigation() {
   return (
     <nav aria-label={t("navigation")}>
       <SidebarMenu className="gap-1">
-        {navigationItems.map(({ key, href, icon: Icon, hasSubmenu }) => {
+        {navigationItems.map(({ key, href, icon, activeIcon, hasSubmenu }) => {
           const active = href === pathname;
           const className = active
-            ? "h-10 text-[#f1e6f3] data-active:bg-[#35163a] data-active:text-white"
-            : "h-10 text-[#e8d8ec] hover:bg-[#35183b] hover:text-white";
+            ? "h-10 text-ldb-text-active data-active:bg-ldb-highlight data-active:text-white"
+            : "h-10 text-ldb-text-secondary hover:bg-ldb-hover hover:text-white";
 
           return (
             <SidebarMenuItem key={key}>
@@ -66,10 +78,17 @@ export function MainNavigation() {
                 tooltip={t(key)}
                 className={className}
               >
-                <Icon />
+                <LocalIcon
+                  name={active ? activeIcon : icon}
+                  size={20}
+                  className="shrink-0 group-data-[collapsible=icon]:scale-150"
+                />
                 <span>{t(key)}</span>
                 {hasSubmenu ? (
-                  <ChevronRight className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
+                  <LocalIcon
+                    name="chevron_right_24px.svg"
+                    className="ml-auto size-4 group-data-[collapsible=icon]:hidden"
+                  />
                 ) : null}
               </SidebarMenuButton>
             </SidebarMenuItem>

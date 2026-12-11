@@ -120,7 +120,7 @@ keep the session read inside a Suspense boundary, not at the top of a layout.
 
 The app shell is shared, but dashboard data is loaded only by the dashboard
 page, after authentication. Its runtime work waits until navigation rather than
-running during prefetch. It requests the dashboard summary and the latest seven
+running during prefetch. It requests the dashboard summary and the latest eight
 audits from the backend with `no-store`; future pages should load their own data
 and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
