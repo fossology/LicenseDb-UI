@@ -3,6 +3,7 @@
 
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
@@ -10,6 +11,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 type NavigationItem = {
@@ -49,13 +54,30 @@ const navigationItems: readonly NavigationItem[] = [
 
 export function MainNavigation() {
   const t = useTranslations("Sidebar");
+  const list = useTranslations("LicensesPage");
+  const form = useTranslations("LicenseForm");
+  const compare = useTranslations("CompareLicenses");
+  const exportImport = useTranslations("ExportImportLicenses");
   const pathname = usePathname();
+  const { state, isMobile, toggleSidebar } = useSidebar();
+  const [licenseOpen, setLicenseOpen] = useState(
+    pathname.startsWith("/licenses"),
+  );
+  const licenseItems = [
+    { href: "/licenses", label: list("title") },
+    { href: "/licenses/new", label: form("addTitle") },
+    { href: "/licenses/compare", label: compare("title") },
+    { href: "/licenses/export-import", label: exportImport("title") },
+  ] as const;
 
   return (
     <nav aria-label={t("navigation")}>
       <SidebarMenu className="gap-1">
         {navigationItems.map(({ key, href, icon, activeIcon, hasSubmenu }) => {
-          const active = href === pathname;
+          const isLicense = key === "license";
+          const active = isLicense
+            ? pathname.startsWith("/licenses")
+            : href === pathname;
           const className = active
             ? "h-10 text-ldb-text-active data-active:bg-ldb-highlight data-active:text-white"
             : "h-10 text-ldb-text-secondary hover:bg-ldb-hover hover:text-white";
@@ -63,7 +85,20 @@ export function MainNavigation() {
           return (
             <SidebarMenuItem key={key}>
               <SidebarMenuButton
-                aria-disabled={!href || undefined}
+                aria-disabled={(!href && !isLicense) || undefined}
+                aria-expanded={isLicense ? licenseOpen : undefined}
+                onClick={
+                  isLicense
+                    ? () => {
+                        if (state === "collapsed" && !isMobile) {
+                          toggleSidebar();
+                          setLicenseOpen(true);
+                        } else {
+                          setLicenseOpen((open) => !open);
+                        }
+                      }
+                    : undefined
+                }
                 {...(href
                   ? {
                       render: (
@@ -86,11 +121,36 @@ export function MainNavigation() {
                 <span>{t(key)}</span>
                 {hasSubmenu ? (
                   <LocalIcon
-                    name="chevron_right_24px.svg"
+                    name={
+                      isLicense && licenseOpen
+                        ? "chevron_down_24px.svg"
+                        : "chevron_right_24px.svg"
+                    }
                     className="ml-auto size-4 group-data-[collapsible=icon]:hidden"
                   />
                 ) : null}
               </SidebarMenuButton>
+              {isLicense && licenseOpen ? (
+                <SidebarMenuSub className="border-l-0">
+                  {licenseItems.map(({ href: subHref, label }) => (
+                    <SidebarMenuSubItem key={subHref}>
+                      <SidebarMenuSubButton
+                        isActive={pathname === subHref}
+                        render={
+                          <Link
+                            href={subHref}
+                            aria-current={
+                              pathname === subHref ? "page" : undefined
+                            }
+                          />
+                        }
+                      >
+                        <span>{label}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              ) : null}
             </SidebarMenuItem>
           );
         })}

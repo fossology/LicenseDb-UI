@@ -74,6 +74,18 @@ SPDX-License-Identifier: GPL-2.0-only
   --color-dashboard-muted: #6b7280;
   --color-dashboard-risk: #6b7280;
   --color-dashboard-risk-value: #4b5563;
+  --color-license-surface: #f7f7f8;
+  --color-license-accent-soft: #f5dcf7;
+  --color-license-error: #b42332;
+  --color-license-error-soft: #fbe8eb;
+  --color-license-risk-red: #df2d20;
+  --color-license-risk-orange: #f47b13;
+  --color-license-risk-yellow: #ffd331;
+  --color-license-risk-green: #2f8a3f;
+  --color-license-ink-green: #164d23;
+  --color-license-ink-warning: #684805;
+  --color-license-success-soft: #f7fbf8;
+  --color-license-warning-soft: #fff8ec;
   --color-secondary-hover: color-mix(
     in oklch,
     var(--secondary),

@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 Siemens AG
+// SPDX-License-Identifier: GPL-2.0-only
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  licensesFromCsv,
+  licensesToCsv,
+  validateLicenses,
+} from "../lib/license-transfer.ts";
+
+test("CSV preserves transferable fields, quoted text and nested data", () => {
+  const licenses = [
+    {
+      id: "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
+      shortname: "Example",
+      fullname: "Example, Inc.",
+      text: 'First line\n"Second line"',
+      risk: 0,
+      active: false,
+      external_ref: { website: "https://example.test/a,b" },
+      obligation_ids: ["f81d4fae-7dec-11d0-a765-00a0c91e6bf6"],
+    },
+  ];
+  const roundTrip = licensesFromCsv(licensesToCsv(licenses));
+  assert.equal(roundTrip[0].text, licenses[0].text);
+  assert.equal(roundTrip[0].id, licenses[0].id);
+  assert.equal(roundTrip[0].risk, 0);
+  assert.equal(roundTrip[0].active, false);
+  assert.deepEqual(roundTrip[0].external_ref, licenses[0].external_ref);
+  assert.deepEqual(roundTrip[0].obligation_ids, licenses[0].obligation_ids);
+});
+
+test("rejects malformed or invalid rows rather than silently discarding them", () => {
+  assert.throws(() => licensesFromCsv('shortname,text\nMIT,"unterminated'));
+  assert.throws(() => licensesFromCsv("shortname,text,active\nMIT,text,maybe"));
+  assert.throws(() => licensesFromCsv("shortname,text\nMIT,text,extra"));
+  assert.throws(() =>
+    validateLicenses([
+      { shortname: "MIT", text: "ok" },
+      { shortname: "", text: "bad" },
+    ]),
+  );
+  assert.throws(() =>
+    validateLicenses([{ shortname: "MIT", text: "ok", risk: 9 }]),
+  );
+});
+
+test("native JSON export metadata is accepted without dropping transferable data", () => {
+  const [license] = validateLicenses([
+    {
+      shortname: "MIT",
+      text: "text",
+      created_by: {},
+      add_date: "2026-01-01",
+      external_ref: { ref: "x" },
+    },
+  ]);
+  assert.deepEqual(license, {
+    shortname: "MIT",
+    text: "text",
+    external_ref: { ref: "x" },
+  });
+});
