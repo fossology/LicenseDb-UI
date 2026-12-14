@@ -50,7 +50,7 @@ secrets. Restart the server after changing auth mode or provider settings.
 | `NEXTAUTH_URL`      | Canonical application origin, HTTPS in production                |
 | `NEXTAUTH_SECRET`   | A strong random secret, generated with `openssl rand -base64 32` |
 | `AUTH_MODE`         | `credentials` or `oauth`                                         |
-| `LICENSEDB_API_URL` | Credentials mode: API base including `/api/v1`                   |
+| `LICENSEDB_API_URL` | API base including `/api/v1`, required for both modes            |
 
 Production requires HTTPS URLs. HTTP is permitted only for loopback development
 URLs. Use a deployment secret manager and never commit `.env.local`.
@@ -94,8 +94,11 @@ Optional `name`, `email`, and `picture` are mapped into the session.
 
 OAuth mode authenticates the frontend through the identity provider. For the
 dashboard, it forwards the provider ID token, matching the legacy LicenseDB UI;
-credentials mode forwards the backend access token. User provisioning and role
-checks remain the backend's responsibility. The backend must validate the token
+credentials mode forwards the backend access token. After OAuth authentication,
+the server sends the ID token to `POST /api/v1/users/oidc` before accepting sign-in;
+the backend must guarantee that a 409 means the authenticated user already exists.
+Other provisioning failures deny sign-in. Role checks remain the backend's
+responsibility. The backend must validate the token
 issuer, signature, expiry, and intended audience before protected access; ID
 tokens are intended for the client, not as general-purpose API access tokens.
 

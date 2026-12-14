@@ -49,6 +49,27 @@ async function backendRequest(url: string, options: RequestInit) {
   });
 }
 
+export async function createOAuthUser(token: string, baseUrl: string) {
+  if (!token.trim()) throw new Error("AuthenticationUnavailable");
+
+  try {
+    const response = await backendRequest(endpoint(baseUrl, "users/oidc"), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    if (!response.ok && response.status !== 409) {
+      throw new Error("AuthenticationUnavailable");
+    }
+  } catch {
+    throw new Error("AuthenticationUnavailable");
+  }
+}
+
 export async function loginWithCredentials(
   credentials: { username?: string; password?: string } | undefined,
   baseUrl: string,

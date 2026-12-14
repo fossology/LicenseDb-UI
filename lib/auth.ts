@@ -9,7 +9,11 @@ import {
   createOAuthProvider,
   getAuthConfiguration,
 } from "./auth-configuration";
-import { loginWithCredentials, refreshBackendTokens } from "./backend-auth";
+import {
+  createOAuthUser,
+  loginWithCredentials,
+  refreshBackendTokens,
+} from "./backend-auth";
 
 export function isAuthConfigured() {
   return getAuthConfiguration().configured;
@@ -53,6 +57,19 @@ export function getAuthOptions(): NextAuthOptions {
       maxAge: 8 * 60 * 60,
     },
     callbacks: {
+      async signIn({ account }) {
+        if (account?.provider !== "oauth") return true;
+        if (!config.configured || !account.id_token) return false;
+        try {
+          await createOAuthUser(
+            account.id_token,
+            process.env.LICENSEDB_API_URL!,
+          );
+          return true;
+        } catch {
+          return false;
+        }
+      },
       async jwt({ token, user, account }) {
         if (user && account) {
           token.sub = `${account.provider}:${user.id}`;

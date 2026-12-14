@@ -10,6 +10,7 @@ import {
   getAuthConfiguration,
 } from "../lib/auth-configuration.ts";
 import {
+  createOAuthUser,
   loginWithCredentials,
   refreshBackendTokens,
 } from "../lib/backend-auth.ts";
@@ -48,6 +49,7 @@ test("OAuth retains the ID token on the server without exposing it in the sessio
     OAUTH_CLIENT_ID: "test-client",
     OAUTH_CLIENT_SECRET: "test-client-secret",
     OAUTH_WELL_KNOWN_URL: "https://identity.example.com/discovery",
+    LICENSEDB_API_URL: backend,
   };
   const previous = Object.fromEntries(
     Object.keys(env).map((key) => [key, process.env[key]]),
@@ -101,6 +103,7 @@ test("OAuth requires discovery and rejects explicit-endpoint-only configuration"
     AUTH_MODE: "oauth",
     OAUTH_CLIENT_ID: "test-client",
     OAUTH_CLIENT_SECRET: "test-client-secret",
+    LICENSEDB_API_URL: backend,
   };
   assert.equal(getAuthConfiguration(env).configured, false);
   assert.equal(
@@ -110,6 +113,16 @@ test("OAuth requires discovery and rejects explicit-endpoint-only configuration"
     }).configured,
     true,
   );
+  for (const apiUrl of [undefined, "http://backend.example.com/api/v1"]) {
+    assert.equal(
+      getAuthConfiguration({
+        ...env,
+        LICENSEDB_API_URL: apiUrl,
+        OAUTH_WELL_KNOWN_URL: "https://identity.example.com/discovery",
+      }).configured,
+      false,
+    );
+  }
   assert.equal(
     getAuthConfiguration({
       ...env,
@@ -126,6 +139,71 @@ test("OAuth requires discovery and rejects explicit-endpoint-only configuration"
     }).configured,
     false,
   );
+});
+
+test("OAuth sign-in provisions the backend user before accepting the session", async (context) => {
+  const env = {
+    ...common,
+    AUTH_MODE: "oauth",
+    OAUTH_CLIENT_ID: "test-client",
+    OAUTH_CLIENT_SECRET: "test-client-secret",
+    OAUTH_WELL_KNOWN_URL: "https://identity.example.com/discovery",
+    LICENSEDB_API_URL: backend,
+  };
+  const previous = Object.fromEntries(
+    Object.keys(env).map((key) => [key, process.env[key]]),
+  );
+  context.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, env);
+  let status = 201;
+  const fetchMock = context.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status }),
+  );
+  const { getAuthOptions } = await import("../lib/auth.ts");
+  const signIn = getAuthOptions().callbacks.signIn;
+  assert.equal(
+    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    true,
+  );
+  assert.equal(await signIn({ account: { provider: "oauth" } }), false);
+  status = 403;
+  assert.equal(
+    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    false,
+  );
+  status = 409;
+  assert.equal(
+    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    true,
+  );
+  status = 500;
+  assert.equal(
+    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    false,
+  );
+  assert.equal(await signIn({ account: { provider: "credentials" } }), true);
+  assert.equal(fetchMock.mock.callCount(), 4);
+  assert.deepEqual(
+    fetchMock.mock.calls.map(({ arguments: [url] }) => url),
+    [
+      `${backend}/users/oidc`,
+      `${backend}/users/oidc`,
+      `${backend}/users/oidc`,
+      `${backend}/users/oidc`,
+    ],
+  );
+  for (const {
+    arguments: [, options],
+  } of fetchMock.mock.calls) {
+    assert.equal(options.headers.Authorization, "Bearer test-id-token");
+  }
 });
 
 test("invalid modes, missing secrets and insecure production URLs fail closed", () => {
@@ -184,6 +262,66 @@ test("generic OAuth maps stable identities and enables protocol checks", () => {
       account_id: 42,
     }).id,
     "42",
+  );
+});
+
+test("OAuth user creation posts the token to the backend", async (context) => {
+  const fetchMock = context.mock.method(
+    globalThis,
+    "fetch",
+    async (url, options) => {
+      assert.equal(url, `${backend}/users/oidc`);
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.Authorization, "Bearer oauth-token");
+      assert.equal(options.headers["Content-Type"], "application/json");
+      assert.deepEqual(JSON.parse(options.body), {});
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.redirect, "error");
+      assert.ok(options.signal instanceof AbortSignal);
+      return new Response(null, { status: 201 });
+    },
+  );
+  await createOAuthUser("oauth-token", `${backend}/`);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("OAuth user creation rejects a 403 response", async (context) => {
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 403 }),
+  );
+  await assert.rejects(
+    createOAuthUser("oauth-token", backend),
+    /AuthenticationUnavailable/,
+  );
+});
+
+test("OAuth user creation accepts an existing user conflict without a profile request", async (context) => {
+  const fetchMock = context.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 409 }),
+  );
+  await assert.doesNotReject(createOAuthUser("oauth-token", backend));
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.equal(fetchMock.mock.calls[0].arguments[0], `${backend}/users/oidc`);
+});
+
+test("OAuth user creation rejects missing tokens and backend errors", async (context) => {
+  const fetchMock = context.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 401 }),
+  );
+  await assert.rejects(
+    createOAuthUser(" ", backend),
+    /AuthenticationUnavailable/,
+  );
+  assert.equal(fetchMock.mock.callCount(), 0);
+  await assert.rejects(
+    createOAuthUser("oauth-token", backend),
+    /AuthenticationUnavailable/,
   );
 });
 
