@@ -36,6 +36,7 @@ export function getAuthConfiguration(env: AuthEnvironment = process.env) {
     mode === "credentials"
       ? isAllowedUrl(env.LICENSEDB_API_URL, production)
       : mode === "oauth" &&
+        isAllowedUrl(env.LICENSEDB_API_URL, production) &&
         Boolean(env.OAUTH_CLIENT_ID && env.OAUTH_CLIENT_SECRET) &&
         isAllowedUrl(env.OAUTH_WELL_KNOWN_URL, production);
 
