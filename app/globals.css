@@ -31,6 +31,7 @@ SPDX-License-Identifier: GPL-2.0-only
   --text-9xl: calc(8rem * 1.125);
   --width-login-rail: 32%;
   --container-login: 26rem;
+  --container-users-table: 43.75rem;
   --color-ldb-dark: #220c26;
   --color-ldb-hover-shade: #571d5e;
   --color-ldb-light: #74167e;
