@@ -131,6 +131,14 @@ The dashboard sends the sign-in token to both endpoints, without requesting
 ID-token refresh is not implemented; sign in again when the token expires.
 Endpoints configured as public remain accessible directly without frontend login.
 
+The users page loads active users on the server using the sign-in token.
+Pagination is reflected in the URL, and user creation uses an authenticated,
+same-origin route handler. The backend enforces user-management permissions.
+
+License and obligation pages use authenticated route handlers to access the
+backend. The shared app layout supplies navigation; each feature protects its
+own routes and requests. Full workflow testing requires a configured backend.
+
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`
 in Client Components; Server Components can continue using Next.js `fetch`.

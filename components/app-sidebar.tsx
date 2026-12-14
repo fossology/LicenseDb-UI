@@ -158,7 +158,7 @@ export function AppSidebar({
           </SidebarFooter>
         </Sidebar>
 
-        <main className="relative min-h-svh flex-1 bg-white">
+        <main className="relative min-h-svh min-w-0 flex-1 bg-white">
           <SidebarTrigger
             aria-label={t("openSidebar")}
             title={t("openSidebar")}

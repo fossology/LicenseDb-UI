@@ -31,6 +31,9 @@ SPDX-License-Identifier: GPL-2.0-only
   --text-9xl: calc(8rem * 1.125);
   --width-login-rail: 32%;
   --container-login: 26rem;
+  --container-users-table: 43.75rem;
+  --container-license-table: 68.75rem;
+  --container-obligation-table: 65.625rem;
   --color-ldb-dark: #220c26;
   --color-ldb-hover-shade: #571d5e;
   --color-ldb-light: #74167e;
@@ -74,6 +77,34 @@ SPDX-License-Identifier: GPL-2.0-only
   --color-dashboard-muted: #6b7280;
   --color-dashboard-risk: #6b7280;
   --color-dashboard-risk-value: #4b5563;
+  --color-license-surface: #f7f7f8;
+  --color-license-accent-soft: #f5dcf7;
+  --color-license-error: #b42332;
+  --color-license-error-soft: #fbe8eb;
+  --color-license-risk-red: #df2d20;
+  --color-license-risk-orange: #f47b13;
+  --color-license-risk-yellow: #ffd331;
+  --color-license-risk-green: #2f8a3f;
+  --color-license-ink-green: #164d23;
+  --color-license-ink-warning: #684805;
+  --color-license-success-soft: #f7fbf8;
+  --color-license-warning-soft: #fff8ec;
+  --color-obligation-classification-green: #27833b;
+  --color-obligation-classification-yellow: #f9d735;
+  --color-obligation-classification-orange: #ed8b00;
+  --color-obligation-classification-red: #d7242c;
+  --color-obligation-surface-muted: #eeeeef;
+  --color-obligation-accent-surface: #fcf6fd;
+  --color-obligation-accent-selected: #f2d5f5;
+  --color-obligation-success-surface: #edfaee;
+  --color-obligation-success-border: #75aa80;
+  --color-obligation-success-text: #23672e;
+  --color-obligation-warning-surface: #fff8ec;
+  --color-obligation-warning-border: #e1b24d;
+  --color-obligation-warning-text: #795008;
+  --color-obligation-error-surface: #ffeaec;
+  --color-obligation-error-border: #f0c6ca;
+  --color-obligation-error-text: #a4232d;
   --color-secondary-hover: color-mix(
     in oklch,
     var(--secondary),
