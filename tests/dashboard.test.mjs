@@ -23,6 +23,45 @@ registerHooks({
 });
 
 const { getDashboardData } = await import("../lib/dashboard.ts");
+const { getAuditChanges } = await import("../lib/audit-changes.ts");
+
+test("audit changes use the authenticated backend endpoint and preserve values", async (context) => {
+  const fetchMock = context.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: [
+        { id: "change-1", field: "text", old_value: "", updated_value: "new" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    await getAuditChanges("https://backend.example/api/", "secret", "audit/1"),
+    [{ id: "change-1", field: "text", oldValue: "", updatedValue: "new" }],
+  );
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, "https://backend.example/api/audits/audit%2F1/changes");
+  assert.equal(
+    new Headers(options.headers).get("authorization"),
+    "Bearer secret",
+  );
+  assert.equal(options.cache, "no-store");
+});
+
+test("audit changes reject malformed data and propagate backend errors", async (context) => {
+  context.mock.method(globalThis, "fetch", async () =>
+    Response.json({ data: null }),
+  );
+  await assert.rejects(
+    getAuditChanges("https://backend.example", "token", "audit"),
+    /Invalid audit response/,
+  );
+  context.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: "Forbidden" }, { status: 403 }),
+  );
+  await assert.rejects(
+    getAuditChanges("https://backend.example", "token", "audit"),
+    { status: 403 },
+  );
+});
 
 test("server dashboard loader authenticates both backend requests", async (context) => {
   const requests = [];
@@ -92,6 +131,8 @@ test("dashboard data maps backend counts, risks and audit users", () => {
       },
       [
         {
+          id: "audit-1",
+          entity: { shortname: "MIT" },
           user: { display_name: "Alice", user_name: "alice" },
           type: "license",
           timestamp: "2026-01-01",
@@ -105,7 +146,13 @@ test("dashboard data maps backend counts, risks and audit users", () => {
       monthlyLicenseChangesCount: 1,
       riskLicenseFrequency: [{ risk: 2, count: 4 }],
       recentChanges: [
-        { actor: "Alice", type: "license", timestamp: "2026-01-01" },
+        {
+          auditId: "audit-1",
+          entityLabel: "MIT",
+          actor: "Alice",
+          type: "license",
+          timestamp: "2026-01-01",
+        },
       ],
     },
   );

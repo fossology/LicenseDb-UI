@@ -129,6 +129,10 @@ and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
 counts are shown as unavailable rather than as zero.
 
+Selecting a recent audit opens its change history. The server fetches the audit's
+changes from `/audits/{id}/changes` using the signed-in user's backend token;
+the browser never receives that token. An audit without an ID cannot be opened.
+
 The dashboard sends the sign-in token to both endpoints, without requesting
 `/apiCollection`. If the token is missing, it does not call the backend. OAuth
 ID-token refresh is not implemented; sign in again when the token expires.

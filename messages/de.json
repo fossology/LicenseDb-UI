@@ -61,6 +61,13 @@
     "retry": "Erneut versuchen",
     "riskDistribution": "Lizenzrisikoverteilung",
     "noRecentChanges": "Keine aktuellen Aenderungen.",
+    "changeLogTitle": "{type}: {entity}",
+    "closeChangeLog": "Aenderungsverlauf schliessen",
+    "loadingChanges": "Aenderungsverlauf wird geladen...",
+    "changesUnavailable": "Aenderungsverlauf konnte nicht geladen werden.",
+    "noChanges": "Keine Aenderungsdetails vorhanden.",
+    "oldValue": "Vorheriger Wert",
+    "updatedValue": "Aktualisierter Wert",
     "noLicenseDistribution": "Keine Daten zur Lizenzverteilung.",
     "riskLevel": "Risiko {risk}",
     "licensesTotal": "Lizenzen: {count}"

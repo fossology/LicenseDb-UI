@@ -80,7 +80,28 @@ export function toDashboardData(
 
   const recentChanges = audits.map((audit) => {
     const user = audit?.user;
+    const entity = audit?.entity;
+    const entityLabel =
+      entity && typeof entity === "object"
+        ? ([
+            "shortname",
+            "topic",
+            "classification",
+            "type",
+            "display_name",
+            "user_name",
+            "name",
+          ]
+            .map((key) => entity[key])
+            .find(
+              (value): value is string =>
+                typeof value === "string" && Boolean(value.trim()),
+            ) ?? null)
+        : null;
     return {
+      auditId:
+        typeof audit?.id === "string" && audit.id.trim() ? audit.id : null,
+      entityLabel,
       actor:
         typeof user?.display_name === "string" && user.display_name.trim()
           ? user.display_name

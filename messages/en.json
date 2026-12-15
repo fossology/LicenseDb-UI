@@ -61,6 +61,13 @@
     "retry": "Try again",
     "riskDistribution": "License risk distribution",
     "noRecentChanges": "No recent changes.",
+    "changeLogTitle": "{type}: {entity}",
+    "closeChangeLog": "Close change history",
+    "loadingChanges": "Loading change history...",
+    "changesUnavailable": "Unable to load change history.",
+    "noChanges": "No change details available.",
+    "oldValue": "Previous value",
+    "updatedValue": "Updated value",
     "noLicenseDistribution": "No license distribution data.",
     "riskLevel": "Risk {risk}",
     "licensesTotal": "Licenses: {count}"
