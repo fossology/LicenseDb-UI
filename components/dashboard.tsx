@@ -6,6 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { ChangelogDialog } from "@/components/changelog-dialog";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { toRiskSegments } from "@/lib/dashboard-data";
@@ -17,6 +18,9 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
   const locale = useLocale();
   const router = useRouter();
   const [selectedType, setSelectedType] = useState("all");
+  const [selectedAudit, setSelectedAudit] = useState<
+    DashboardData["recentChanges"][number] | null
+  >(null);
 
   if (!data) {
     return (
@@ -160,27 +164,34 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                 {recentChanges.map((change, index) => (
                   <li
                     key={`${change.actor}-${change.timestamp}-${index}`}
-                    className="flex items-center gap-3 py-2.5"
+                    className="py-2.5"
                   >
-                    <span className="flex size-6 shrink-0 items-center justify-center">
-                      <LocalIcon name="history_24px.svg" size={20} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium text-dashboard-row">
-                        {change.actor ?? t("unknownUser")}
-                      </p>
-                      <p className="mt-0.5 text-base text-dashboard-muted">
-                        {t("changedEntity", {
-                          entity: change.type ?? t("item"),
-                        })}
-                      </p>
-                    </div>
-                    <time
-                      className="text-right text-base leading-6 text-dashboard-muted"
-                      dateTime={change.timestamp ?? undefined}
+                    <button
+                      type="button"
+                      disabled={!change.auditId}
+                      onClick={() => setSelectedAudit(change)}
+                      className="flex w-full items-center gap-3 text-left enabled:hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-ldb-focus disabled:cursor-not-allowed"
                     >
-                      {formatTimestamp(change.timestamp, locale)} UTC
-                    </time>
+                      <span className="flex size-6 shrink-0 items-center justify-center">
+                        <LocalIcon name="history_24px.svg" size={20} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-base font-medium text-dashboard-row">
+                          {change.actor ?? t("unknownUser")}
+                        </p>
+                        <p className="mt-0.5 text-base text-dashboard-muted">
+                          {t("changedEntity", {
+                            entity: change.type ?? t("item"),
+                          })}
+                        </p>
+                      </div>
+                      <time
+                        className="text-right text-base leading-6 text-dashboard-muted"
+                        dateTime={change.timestamp ?? undefined}
+                      >
+                        {formatTimestamp(change.timestamp, locale)} UTC
+                      </time>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -270,6 +281,12 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
           </article>
         </section>
       </div>
+      {selectedAudit?.auditId && (
+        <ChangelogDialog
+          audit={selectedAudit}
+          onClose={() => setSelectedAudit(null)}
+        />
+      )}
     </div>
   );
 }
