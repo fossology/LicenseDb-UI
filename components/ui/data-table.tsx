@@ -5,31 +5,23 @@
 
 import {
   flexRender,
-  createSortedRowModel,
-  rowSortingFeature,
   tableFeatures,
   useTable,
   type ColumnDef,
   type RowData,
-  type SortingState,
 } from "@tanstack/react-table";
 
-export const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-});
+export const features = tableFeatures({});
 
 export function DataTable<TData extends RowData>({
   data,
   columns,
-  sorting,
   getRowId,
   emptyMessage,
   tableClassName,
 }: {
   data: TData[];
   columns: ColumnDef<typeof features, TData>[];
-  sorting: SortingState;
   getRowId: (row: TData) => string;
   emptyMessage: string;
   tableClassName?: string;
@@ -38,7 +30,6 @@ export function DataTable<TData extends RowData>({
     features,
     data,
     columns,
-    state: { sorting },
     getRowId,
     renderFallbackValue: "-",
   });

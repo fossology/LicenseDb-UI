@@ -4,11 +4,12 @@
 
 import type { DefaultSession } from "next-auth";
 import type { AuthMode } from "@/lib/auth-configuration";
-import type { BackendTokens } from "@/lib/backend-auth";
+import type { BackendTokens, UserRole } from "@/lib/backend-auth";
 
 declare module "next-auth" {
   interface User {
     backendTokens?: BackendTokens;
+    role?: UserRole;
   }
 
   interface Session {
@@ -23,5 +24,6 @@ declare module "next-auth/jwt" {
     authProvider?: string;
     backendTokens?: BackendTokens;
     oauthIdToken?: string;
+    role?: UserRole;
   }
 }

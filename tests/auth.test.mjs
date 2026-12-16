@@ -11,6 +11,7 @@ import {
 } from "../lib/auth-configuration.ts";
 import {
   createOAuthUser,
+  getBackendProfile,
   loginWithCredentials,
   refreshBackendTokens,
 } from "../lib/backend-auth.ts";
@@ -66,7 +67,7 @@ test("OAuth exposes only the backend access token in the browser session", async
   const callbacks = getAuthOptions().callbacks;
   const token = await callbacks.jwt({
     token: {},
-    user: { id: "user-123" },
+    user: { id: "user-123", role: "ADMIN" },
     account: {
       provider: "oauth",
       id_token: "test-id-token",
@@ -74,6 +75,7 @@ test("OAuth exposes only the backend access token in the browser session", async
     },
   });
   assert.equal(token.oauthIdToken, "test-id-token");
+  assert.equal(token.role, "ADMIN");
   assert.equal((await callbacks.jwt({ token })).oauthIdToken, "test-id-token");
   const session = await callbacks.session({ session: { user: {} }, token });
   assert.equal(session.user.id, "oauth:user-123");
@@ -181,41 +183,63 @@ test("OAuth sign-in provisions the backend user before accepting the session", a
   });
   Object.assign(process.env, env);
   let status = 201;
-  const fetchMock = context.mock.method(
-    globalThis,
-    "fetch",
-    async () => new Response(null, { status }),
+  const fetchMock = context.mock.method(globalThis, "fetch", async (url) =>
+    url.endsWith("/users/profile")
+      ? Response.json({ data: [{ id: "1", user_level: "ADMIN" }] })
+      : new Response(null, { status }),
   );
   const { getAuthOptions } = await import("../lib/auth.ts");
   const signIn = getAuthOptions().callbacks.signIn;
+  const oauthUser = { id: "oauth-user" };
   assert.equal(
-    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    await signIn({
+      account: { provider: "oauth", id_token: "test-id-token" },
+      user: oauthUser,
+    }),
     true,
   );
+  assert.equal(oauthUser.role, "ADMIN");
+  const jwt = await getAuthOptions().callbacks.jwt({
+    token: {},
+    user: oauthUser,
+    account: { provider: "oauth", id_token: "test-id-token" },
+  });
+  assert.equal(jwt.role, "ADMIN");
   assert.equal(await signIn({ account: { provider: "oauth" } }), false);
   status = 403;
   assert.equal(
-    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    await signIn({
+      account: { provider: "oauth", id_token: "test-id-token" },
+      user: oauthUser,
+    }),
     false,
   );
   status = 409;
   assert.equal(
-    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    await signIn({
+      account: { provider: "oauth", id_token: "test-id-token" },
+      user: oauthUser,
+    }),
     true,
   );
   status = 500;
   assert.equal(
-    await signIn({ account: { provider: "oauth", id_token: "test-id-token" } }),
+    await signIn({
+      account: { provider: "oauth", id_token: "test-id-token" },
+      user: oauthUser,
+    }),
     false,
   );
   assert.equal(await signIn({ account: { provider: "credentials" } }), true);
-  assert.equal(fetchMock.mock.callCount(), 4);
+  assert.equal(fetchMock.mock.callCount(), 6);
   assert.deepEqual(
     fetchMock.mock.calls.map(({ arguments: [url] }) => url),
     [
       `${backend}/users/oidc`,
+      `${backend}/users/profile`,
       `${backend}/users/oidc`,
       `${backend}/users/oidc`,
+      `${backend}/users/profile`,
       `${backend}/users/oidc`,
     ],
   );
@@ -381,9 +405,29 @@ test("credentials use the documented login and profile contracts", async (contex
     id: "user-123",
     name: "Fossy",
     email: "fossy@example.com",
+    role: "ADMIN",
   });
   assert.equal(result.tokens.accessToken, tokenData.access_token);
   assert.equal(result.tokens.refreshToken, tokenData.refresh_token);
+});
+
+test("backend profile fails safely for invalid responses and unrecognized roles", async (context) => {
+  let payload = { data: [{ id: "1", user_level: "OTHER" }] };
+  let status = 200;
+  context.mock.method(globalThis, "fetch", async () =>
+    Response.json(payload, { status }),
+  );
+  assert.equal((await getBackendProfile("token", backend)).role, undefined);
+  payload = { data: [] };
+  await assert.rejects(
+    getBackendProfile("token", backend),
+    /AuthenticationUnavailable/,
+  );
+  status = 403;
+  await assert.rejects(
+    getBackendProfile("token", backend),
+    /AuthenticationUnavailable/,
+  );
 });
 
 test("invalid input and wrong passwords never produce a user", async (context) => {

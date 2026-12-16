@@ -94,7 +94,7 @@
     "unavailable": "Benutzer konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
     "noUsers": "Keine Benutzer auf dieser Seite.",
-    "showing": "Zeige Einträge {from} bis {to}",
+    "showing": "Zeige {from} bis {to} von {total} Einträgen",
     "page": "Seite {page}",
     "previous": "Zurück",
     "next": "Weiter",

@@ -4,6 +4,7 @@
 import type {
   BackendUsersResponse,
   UserCreate,
+  UserCreateForm,
   UsersData,
   UsersLoadError,
 } from "@/types/users";
@@ -14,7 +15,13 @@ export function getUsersLoadError(status?: number): UsersLoadError {
   return "unavailable";
 }
 
-export function toUsersData(response: BackendUsersResponse): UsersData {
+export function toUsersData(
+  response: BackendUsersResponse,
+): UsersData & { total: number } {
+  const total = response.paginationmeta?.resource_count;
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new Error("Invalid users pagination count");
+  }
   const users =
     response.data === null
       ? []
@@ -25,24 +32,16 @@ export function toUsersData(response: BackendUsersResponse): UsersData {
           email: user.user_email,
           accessLevel: user.user_level,
         }));
-  return { users };
+  return { users, total };
 }
 
-export function parseUserCreate(form: FormData): UserCreate | null {
-  const username = form.get("username");
-  const displayName = form.get("displayName");
-  const email = form.get("email");
-  const level = form.get("accessLevel");
-  const password = form.get("password");
+export function parseUserCreate(form: UserCreateForm): UserCreate | null {
+  const { username, displayName, email, accessLevel, password } = form;
   if (
-    typeof username !== "string" ||
     !username.trim() ||
-    typeof displayName !== "string" ||
     !displayName.trim() ||
-    typeof email !== "string" ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-    (level !== "USER" && level !== "ADMIN") ||
-    typeof password !== "string" ||
+    (accessLevel !== "USER" && accessLevel !== "ADMIN") ||
     password.length < 8
   )
     return null;
@@ -50,7 +49,7 @@ export function parseUserCreate(form: FormData): UserCreate | null {
     user_name: username.trim(),
     display_name: displayName.trim(),
     user_email: email.trim(),
-    user_level: level,
+    user_level: accessLevel,
     user_password: password,
   };
 }

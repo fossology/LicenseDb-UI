@@ -30,7 +30,7 @@ language. Pages and their root layout live in `app/[locale]`.
 - Use `getTranslations` from `next-intl/server` in Server Components and
   `useTranslations` from `next-intl` in Client Components.
 - Import locale-aware `Link`, `useRouter`, and `redirect` from `i18n/navigation.ts`.
-- `proxy.ts` handles locale detection; API routes and static assets are excluded.
+- `proxy.ts` handles locale detection and optimistic route-permission checks; API routes and static assets are excluded.
 - `i18n/request.ts` uses the stable `next/root-params` API. Locales are prerendered
   with `generateStaticParams`, preserving the existing Cache Components setup.
   The provider tree streams inside Suspense and checks OAuth availability at
@@ -64,7 +64,8 @@ email login. No browser-side password storage or local password verification is 
 
 Login returns `{data: {access_token, refresh_token, expires_at}}`. The server
 uses that token to fetch `GET /api/v1/users/profile`, expecting `data` to contain
-one user, and maps `id`, `display_name`, and `user_email` into the session.
+one user, and uses `id`, `display_name`, `user_email`, and `user_level`.
+The backend role is stored in the encrypted session token for route checks.
 The encrypted HTTP-only NextAuth JWT stores backend tokens. The browser session
 also exposes the backend access token for direct API calls; the refresh token and
 passwords are not included in the browser session.
@@ -98,7 +99,8 @@ dashboard, it forwards the provider ID token, matching the legacy LicenseDB UI;
 credentials mode forwards the backend access token. After OAuth authentication,
 the server sends the ID token to `POST /api/v1/users/oidc` before accepting sign-in;
 the backend must guarantee that a 409 means the authenticated user already exists.
-Other provisioning failures deny sign-in. Role checks remain the backend's
+After provisioning, the server retrieves the backend profile for its role.
+Other provisioning or profile failures deny sign-in. Role checks remain the backend's
 responsibility. The backend must validate the token
 issuer, signature, expiry, and intended audience before protected access; ID
 tokens are intended for the client, not as general-purpose API access tokens.
@@ -108,9 +110,9 @@ tokens are intended for the client, not as general-purpose API access tokens.
 current locale on return. Configuration is read at request time. Switching auth mode
 or provider rejects old session identities. User IDs are namespaced by provider.
 
-Sessions use encrypted JWT cookies with an eight-hour lifetime. The backend access
-token (the ID token in OAuth mode) is exposed to browser JavaScript for direct API
-calls, so an XSS vulnerability can disclose it. The session includes a stable user ID for
+Sessions use encrypted JWT cookies with an eight-hour lifetime. The backend
+access token (the ID token in OAuth mode) is exposed to browser JavaScript for
+direct API calls, so an XSS vulnerability can disclose it. The session includes a stable user ID for
 scoping personal-data query keys. This supplies authentication, not a complete
 authorization policy: enforce application permissions on the server at every
 protected operation. JWT sessions do not provide immediate server-side revocation;
@@ -137,16 +139,23 @@ ID-token refresh is not implemented; sign in again when the token expires.
 Endpoints configured as public remain accessible directly without frontend login.
 
 The users page loads active users on the server using the sign-in token.
-Pagination is reflected in the URL; sorting applies only to the current page.
+Pagination is reflected in the URL. Users are displayed in backend order; the
+frontend does not sort individual pages.
 Creating a user uses a shared authenticated client helper to obtain the current
 session and send a POST directly from the browser, following the SW360 frontend
-approach. The configured backend URL must be reachable from the browser and allow
-the frontend origin and Authorization header via CORS. The backend must enforce
-user-management permissions.
+approach. The configured backend URL must be reachable
+from the browser and allow the frontend origin and Authorization header via CORS.
+The backend must enforce user-management permissions.
 `SUPER_ADMIN` is an existing backend role, but the backend creation API accepts
 only `USER` and `ADMIN` as new user roles.
-The backend's active-user pagination count includes inactive users, so the page
-does not display a total; a full last page may lead to one empty next page.
+The total and pagination controls use `paginationmeta.resource_count` from the
+users response, without another request. The current backend counts users before
+applying the active filter, so inactive users can make this total inaccurate.
+The proxy maps the users route to the `ADMIN` and `SUPER_ADMIN` roles stored at
+sign-in and returns HTTP 403 for other signed-in users without an API request.
+Existing sessions without a role must sign in again. Role changes also require a
+new sign-in for the proxy check; backend authorization remains authoritative and
+continues to enforce current permissions on every API request.
 The users endpoint remains protected even when dashboard reads are public.
 A `401` means the backend did not accept the sign-in token; a `403` means the
 backend denied the account's permissions. Configure and provision backend OIDC

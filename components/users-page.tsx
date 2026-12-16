@@ -7,11 +7,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { LocalIcon } from "@/components/ui/local-icon";
-import { UsersTable, type UsersSortKey } from "@/components/users-table";
+import { UsersTable } from "@/components/users-table";
+import { TableFooter } from "@/components/ui/table-footer";
 import { useRouter } from "@/i18n/navigation";
 import { createUser } from "@/lib/users-client";
 import { parseUserCreate } from "@/lib/users-data";
-import type { UsersData, UsersLoadError } from "@/types/users";
+import type { UsersPageData, UsersLoadError } from "@/types/users";
 
 export function UsersPage({
   data,
@@ -20,7 +21,7 @@ export function UsersPage({
   limit,
   backendUrl,
 }: {
-  data: UsersData | null;
+  data: UsersPageData | null;
   loadError: UsersLoadError;
   page: number;
   limit: number;
@@ -28,11 +29,15 @@ export function UsersPage({
 }) {
   const t = useTranslations("UsersPage");
   const router = useRouter();
-  const [sortBy, setSortBy] = useState<UsersSortKey>("accessLevel");
   const [isAdding, setIsAdding] = useState(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const displayNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const accessLevelRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -47,8 +52,13 @@ export function UsersPage({
   async function submitUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const values = new FormData(event.currentTarget);
-    const user = parseUserCreate(values);
+    const user = parseUserCreate({
+      username: usernameRef.current?.value ?? "",
+      displayName: displayNameRef.current?.value ?? "",
+      email: emailRef.current?.value ?? "",
+      password: passwordRef.current?.value ?? "",
+      accessLevel: accessLevelRef.current?.value ?? "",
+    });
     if (!user) {
       setFormError(true);
       return;
@@ -70,36 +80,10 @@ export function UsersPage({
 
   return (
     <div className="min-h-svh bg-white text-dashboard-ink">
-      <header className="mx-8 flex min-h-16 flex-wrap items-center justify-between gap-4 border-b border-dashboard-header-border pt-2 pl-12 md:pl-0">
+      <header className="mx-8 flex min-h-16 items-center justify-between gap-4 border-b border-dashboard-header-border pt-2 pl-12 md:pl-0">
         <h1 className="text-2xl font-semibold text-dashboard-heading">
           {t("title")}
         </h1>
-        <label className="relative">
-          <span className="sr-only">{t("sortBy")}</span>
-          <select
-            value={sortBy}
-            title={t("sortScope")}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (
-                value === "accessLevel" ||
-                value === "username" ||
-                value === "displayName"
-              )
-                setSortBy(value);
-            }}
-            className="h-9 w-48 appearance-none rounded border border-dashboard-input-border bg-white pr-9 pl-3 text-sm text-dashboard-input-text outline-none focus:border-ldb-focus focus:ring-2 focus:ring-ldb-focus/15 sm:w-60"
-          >
-            <option value="accessLevel">{t("sortByAccessLevel")}</option>
-            <option value="username">{t("sortByUsername")}</option>
-            <option value="displayName">{t("sortByDisplayName")}</option>
-          </select>
-          <LocalIcon
-            name="chevron_down_24px.svg"
-            size={16}
-            className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
-          />
-        </label>
       </header>
       <div className="w-full p-8">
         <section className="flex flex-wrap items-center justify-between gap-3 border border-dashboard-border bg-muted px-3 py-2.5">
@@ -115,11 +99,11 @@ export function UsersPage({
               setFormError(false);
               setIsAdding(true);
             }}
-            className="h-8 rounded-sm bg-ldb-accent px-3 text-xs text-ldb-text-active hover:bg-ldb-accent-hover"
+            className="h-10 rounded-sm bg-ldb-accent px-4 text-base text-ldb-text-active hover:bg-ldb-accent-hover"
           >
             <LocalIcon
               name="plus_24px.svg"
-              size={16}
+              size={20}
               className="brightness-0 invert"
             />{" "}
             {t("addUser")}
@@ -127,64 +111,29 @@ export function UsersPage({
         </section>
         {data ? (
           <section className="mt-4">
-            <UsersTable users={users} sortBy={sortBy} />
-            <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-dashboard-ink">
-              <span>
-                {t("showing", {
+            <UsersTable users={users} />
+            <TableFooter
+              page={page}
+              pageSize={limit}
+              rowCount={users.length}
+              total={data.total}
+              onPageChange={(nextPage) => navigate(nextPage, limit)}
+              onPageSizeChange={(nextLimit) => navigate(1, nextLimit)}
+              pageSizeOptions={[10, 20]}
+              labels={{
+                showing: t("showing", {
                   from: users.length ? (page - 1) * limit + 1 : 0,
                   to: users.length ? (page - 1) * limit + users.length : 0,
-                })}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => navigate(page - 1, limit)}
-                  aria-label={t("previousPage")}
-                  className="h-7 gap-1 px-2 text-xs text-ldb-accent hover:text-ldb-accent-hover"
-                >
-                  <LocalIcon name="arrow_left_24px.svg" size={14} />{" "}
-                  {t("previous")}
-                </Button>
-                <span
-                  aria-label={t("page", { page })}
-                  aria-current="page"
-                  className="flex h-6 min-w-6 items-center justify-center rounded-sm bg-ldb-accent px-1 text-ldb-text-active"
-                >
-                  {page}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  disabled={users.length < limit}
-                  onClick={() => navigate(page + 1, limit)}
-                  aria-label={t("nextPage")}
-                  className="h-7 gap-1 px-2 text-xs text-ldb-accent hover:text-ldb-accent-hover"
-                >
-                  {t("next")}{" "}
-                  <LocalIcon name="arrow_right_24px.svg" size={14} />
-                </Button>
-              </div>
-              <label className="relative flex items-center gap-2">
-                <span>{t("rowsPerPage")}</span>
-                <select
-                  value={limit}
-                  onChange={(event) => navigate(1, Number(event.target.value))}
-                  className="h-7 appearance-none rounded border border-dashboard-input-border bg-white pr-7 pl-2 text-dashboard-input-text"
-                >
-                  <option value="10">10</option>
-                  <option value="20">20</option>
-                </select>
-                <LocalIcon
-                  name="chevron_down_24px.svg"
-                  size={14}
-                  className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2"
-                />
-              </label>
-            </footer>
+                  total: data.total,
+                }),
+                previous: t("previous"),
+                previousPage: t("previousPage"),
+                next: t("next"),
+                nextPage: t("nextPage"),
+                currentPage: t("page", { page }),
+                rowsPerPage: t("rowsPerPage"),
+              }}
+            />
           </section>
         ) : (
           <div role="alert" className="mt-5">
@@ -239,6 +188,7 @@ export function UsersPage({
                 {t("username")}
                 <input
                   required
+                  ref={usernameRef}
                   name="username"
                   autoComplete="username"
                   placeholder={t("usernamePlaceholder")}
@@ -249,6 +199,7 @@ export function UsersPage({
                 {t("displayName")}
                 <input
                   required
+                  ref={displayNameRef}
                   name="displayName"
                   autoComplete="name"
                   placeholder={t("displayNamePlaceholder")}
@@ -259,6 +210,7 @@ export function UsersPage({
                 {t("email")}
                 <input
                   required
+                  ref={emailRef}
                   type="email"
                   name="email"
                   autoComplete="email"
@@ -270,6 +222,7 @@ export function UsersPage({
                 {t("password")}
                 <input
                   required
+                  ref={passwordRef}
                   type="password"
                   name="password"
                   minLength={8}
@@ -282,6 +235,7 @@ export function UsersPage({
                 {t("accessLevel")}
                 <select
                   required
+                  ref={accessLevelRef}
                   name="accessLevel"
                   defaultValue=""
                   className="h-10 w-full min-w-0 appearance-none rounded border border-dashboard-input-border bg-white pr-8 pl-3 font-normal focus:border-ldb-focus focus:outline-none focus:ring-2 focus:ring-ldb-focus/15"

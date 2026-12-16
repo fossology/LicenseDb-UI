@@ -8,22 +8,34 @@ export type BackendTokens = {
   expiresAt: number;
 };
 
-export type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type UserRole = "USER" | "ADMIN" | "SUPER_ADMIN";
 
-function isRecord(value: JsonValue): value is { [key: string]: JsonValue } {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
+type TokenResponse = {
+  data: {
+    access_token: string;
+    refresh_token?: string | null;
+    expires_at: string;
+  };
+};
+
+type ProfileResponse = {
+  data: {
+    id: string;
+    display_name: string | null;
+    user_email: string | null;
+    user_level: string | null;
+  }[];
+};
 
 function endpoint(baseUrl: string, path: string) {
   return new URL(path, `${baseUrl.replace(/\/+$/, "")}/`).toString();
 }
 
 function parseTokens(
-  body: JsonValue,
+  body: TokenResponse,
   previousRefreshToken?: string,
 ): BackendTokens {
-  if (!isRecord(body) || !isRecord(body.data)) {
+  if (!body?.data) {
     throw new Error("AuthenticationUnavailable");
   }
   const { access_token: accessToken, expires_at: expiresAt } = body.data;
@@ -41,6 +53,36 @@ function parseTokens(
     throw new Error("AuthenticationUnavailable");
   }
   return { accessToken, refreshToken, expiresAt: expiresAtMs };
+}
+
+export async function getBackendProfile(token: string, baseUrl: string) {
+  const response = await backendRequest(endpoint(baseUrl, "users/profile"), {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+  });
+  if (!response.ok) throw new Error("AuthenticationUnavailable");
+  const body: ProfileResponse = await response.json();
+  if (!Array.isArray(body?.data) || body.data.length !== 1) {
+    throw new Error("AuthenticationUnavailable");
+  }
+  const user = body.data[0];
+  if (!user || typeof user.id !== "string" || !user.id.trim()) {
+    throw new Error("AuthenticationUnavailable");
+  }
+  const role: UserRole | undefined =
+    user.user_level === "USER" ||
+    user.user_level === "ADMIN" ||
+    user.user_level === "SUPER_ADMIN"
+      ? user.user_level
+      : undefined;
+  return {
+    id: user.id,
+    name: typeof user.display_name === "string" ? user.display_name : null,
+    email: typeof user.user_email === "string" ? user.user_email : null,
+    role,
+  };
 }
 
 async function backendRequest(url: string, options: RequestInit) {
@@ -93,32 +135,14 @@ export async function loginWithCredentials(
     if (login.status === 401) return null;
     if (!login.ok) throw new Error("AuthenticationUnavailable");
     const tokens = parseTokens(await login.json());
-    const profile = await backendRequest(endpoint(baseUrl, "users/profile"), {
-      headers: {
-        Authorization: `Bearer ${tokens.accessToken}`,
-        Accept: "application/json",
-      },
-    });
-    if (!profile.ok) throw new Error("AuthenticationUnavailable");
-    const body: JsonValue = await profile.json();
-    if (
-      !isRecord(body) ||
-      !Array.isArray(body.data) ||
-      body.data.length !== 1
-    ) {
-      throw new Error("AuthenticationUnavailable");
-    }
-    const user: JsonValue = body.data[0];
-    if (!isRecord(user) || typeof user.id !== "string" || !user.id.trim()) {
-      throw new Error("AuthenticationUnavailable");
-    }
+    const user = await getBackendProfile(tokens.accessToken, baseUrl);
 
     return {
       user: {
         id: user.id,
-        name:
-          typeof user.display_name === "string" ? user.display_name : username,
-        email: typeof user.user_email === "string" ? user.user_email : null,
+        name: user.name ?? username,
+        email: user.email,
+        role: user.role,
       },
       tokens,
     };

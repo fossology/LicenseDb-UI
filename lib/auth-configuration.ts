@@ -3,10 +3,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 import type { OAuthConfig } from "next-auth/providers/oauth";
-import type { JsonValue } from "./backend-auth";
 
 export type AuthMode = "credentials" | "oauth";
 type AuthEnvironment = Record<string, string | undefined>;
+type OAuthProfile = {
+  sub?: string;
+  id?: string | number;
+  name?: string | null;
+  email?: string | null;
+  picture?: string | null;
+  [claim: string]: string | number | null | undefined;
+};
+
+export function getAuthProviderKey(
+  mode: AuthMode | null,
+  env: AuthEnvironment = process.env,
+) {
+  return mode === "credentials"
+    ? env.LICENSEDB_API_URL
+    : [env.OAUTH_CLIENT_ID, env.OAUTH_WELL_KNOWN_URL].join("|");
+}
 
 function isAllowedUrl(value: string | undefined, production: boolean) {
   if (!value) return false;
@@ -50,7 +66,7 @@ export function getAuthConfiguration(env: AuthEnvironment = process.env) {
 
 export function createOAuthProvider(
   env: AuthEnvironment = process.env,
-): OAuthConfig<Record<string, JsonValue>> {
+): OAuthConfig<OAuthProfile> {
   const scope = env.OAUTH_SCOPE ?? "openid profile email";
 
   return {
