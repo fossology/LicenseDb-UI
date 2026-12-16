@@ -4,7 +4,10 @@
 import "server-only";
 import { fetchJson } from "@/lib/api";
 import { toUsersData } from "@/lib/users-data";
-import type { BackendUsersResponse } from "@/types/users";
+import type {
+  BackendUserCountResponse,
+  BackendUsersResponse,
+} from "@/types/users";
 
 export async function getUsers(
   baseUrl: string,
@@ -19,4 +22,25 @@ export async function getUsers(
     cache: "no-store",
   });
   return toUsersData(response);
+}
+
+export async function getActiveUsersCount(baseUrl: string, token: string) {
+  if (!token.trim()) throw new Error("Users token missing.");
+  const response = await fetchJson<BackendUserCountResponse>(
+    `${baseUrl.replace(/\/+$/, "")}/dashboard`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
+  if (
+    !response ||
+    !response.data ||
+    response.data.users_count === null ||
+    !Number.isSafeInteger(response.data.users_count) ||
+    response.data.users_count < 0
+  ) {
+    throw new Error("Invalid active user count");
+  }
+  return response.data.users_count;
 }

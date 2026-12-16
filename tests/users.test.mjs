@@ -36,7 +36,7 @@ registerHooks({
   },
 });
 
-const { getUsers } = await import("../lib/users.ts");
+const { getUsers, getActiveUsersCount } = await import("../lib/users.ts");
 const { createUser } = await import("../lib/users-client.ts");
 const require = createRequire(import.meta.url);
 const user = {
@@ -77,7 +77,7 @@ test("add-user dialog displays localized field prompts", async () => {
         if (name === "react") {
           return {
             useState: (initial) => [
-              stateIndex++ === 1 ? true : initial,
+              stateIndex++ === 0 ? true : initial,
               () => {},
             ],
             useEffect: () => {},
@@ -103,13 +103,15 @@ test("add-user dialog displays localized field prompts", async () => {
         if (name === "@/components/ui/local-icon") return { LocalIcon: "span" };
         if (name === "@/components/users-table")
           return { UsersTable: () => null };
+        if (name === "@/components/ui/table-footer")
+          return { TableFooter: () => null };
         if (name === "@/i18n/navigation") return { useRouter: () => ({}) };
         return require(name);
       },
     });
     const markup = renderToStaticMarkup(
       exports.UsersPage({
-        data: { users: [] },
+        data: { users: [], total: 0 },
         loadError: "unavailable",
         page: 1,
         limit: 10,
@@ -125,6 +127,95 @@ test("add-user dialog displays localized field prompts", async () => {
     }
     assert.match(markup, /<dialog/);
   }
+});
+
+test("user creation reads typed form controls and submits their values", async () => {
+  const source = await readFile(
+    new URL("../components/users-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  });
+  const refs = [
+    { current: null },
+    ...["alice", "Alice", "alice@example.com", "password", "USER"].map(
+      (value) => ({ current: { value } }),
+    ),
+  ];
+  let stateIndex = 0;
+  let refIndex = 0;
+  let submitted;
+  let refreshed = false;
+  const exports = {};
+  const load = runInThisContext(
+    `(function(exports, require) { ${outputText}\n})`,
+  );
+  load(exports, (name) => {
+    if (name === "react")
+      return {
+        useState: (initial) => [stateIndex++ === 0 ? true : initial, () => {}],
+        useEffect: () => {},
+        useRef: () => refs[refIndex++],
+      };
+    if (name === "next-intl") return { useTranslations: () => (key) => key };
+    if (name === "@/components/ui/button") return { Button: "button" };
+    if (name === "@/components/ui/local-icon") return { LocalIcon: "span" };
+    if (name === "@/components/users-table") return { UsersTable: () => null };
+    if (name === "@/components/ui/table-footer")
+      return { TableFooter: () => null };
+    if (name === "@/lib/users-data") return { parseUserCreate };
+    if (name === "@/lib/users-client")
+      return {
+        createUser: async (url, values) => {
+          submitted = { url, values };
+        },
+      };
+    if (name === "@/i18n/navigation")
+      return { useRouter: () => ({ refresh: () => (refreshed = true) }) };
+    return require(name);
+  });
+  const findElement = (node, predicate) => {
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = findElement(child, predicate);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (!node?.props) return null;
+    if (predicate(node)) return node;
+    return findElement(node.props.children, predicate);
+  };
+  const tree = exports.UsersPage({
+    data: { users: [], total: 0 },
+    loadError: "unavailable",
+    page: 1,
+    limit: 10,
+    backendUrl: "https://backend.example/api",
+  });
+  for (const [index, name] of [
+    "username",
+    "displayName",
+    "email",
+    "password",
+    "accessLevel",
+  ].entries()) {
+    assert.equal(
+      findElement(tree, (node) => node.props.name === name).props.ref,
+      refs[index + 1],
+    );
+  }
+  const form = findElement(tree, (node) => node.type === "form");
+  await form.props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(submitted, {
+    url: "https://backend.example/api",
+    values: input,
+  });
+  assert.equal(refreshed, true);
 });
 
 test("users table sorts the current page and renders null and empty values", async () => {
@@ -180,6 +271,60 @@ test("users table sorts the current page and renders null and empty values", asy
   assert.match(empty, /noUsers/);
 });
 
+test("table footer navigates and disables next at the end of the total", async () => {
+  const source = await readFile(
+    new URL("../components/ui/table-footer.tsx", import.meta.url),
+    "utf8",
+  );
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  });
+  const exports = {};
+  runInNewContext(outputText, {
+    exports,
+    require(name) {
+      if (name === "@/components/ui/button") return { Button: "button" };
+      if (name === "@/components/ui/local-icon") return { LocalIcon: "span" };
+      return require(name);
+    },
+  });
+  let selectedPage;
+  const props = {
+    page: 1,
+    pageSize: 10,
+    rowCount: 10,
+    total: 20,
+    onPageChange: (page) => {
+      selectedPage = page;
+    },
+    onPageSizeChange: () => {},
+    pageSizeOptions: [10, 20],
+    labels: {
+      showing: "Showing 1 to 10 of 20 entries",
+      previous: "Previous",
+      previousPage: "Previous page",
+      next: "Next",
+      nextPage: "Next page",
+      currentPage: "Page 1",
+      rowsPerPage: "Rows per page",
+    },
+  };
+  const footer = exports.TableFooter(props);
+  const [, controls, selector] = footer.props.children;
+  assert.equal(controls.props.children[0].props.disabled, true);
+  assert.equal(controls.props.children[2].props.disabled, false);
+  controls.props.children[2].props.onClick();
+  assert.equal(selectedPage, 2);
+  assert.equal(selector.props.value, 10);
+  const last = exports.TableFooter({ ...props, page: 2 });
+  assert.equal(last.props.children[1].props.children[2].props.disabled, true);
+  const empty = exports.TableFooter({ ...props, total: 0, rowCount: 0 });
+  assert.equal(empty.props.children[1].props.children[2].props.disabled, true);
+});
+
 test("users loader forwards token and paginated request without caching", async (context) => {
   const fetchMock = context.mock.method(globalThis, "fetch", async () =>
     Response.json({
@@ -230,6 +375,31 @@ test("users loader rejects missing tokens and propagates backend failures", asyn
   });
 });
 
+test("active user total comes from the authenticated dashboard response", async (context) => {
+  let payload = { data: { users_count: 21 } };
+  const fetchMock = context.mock.method(globalThis, "fetch", async () =>
+    Response.json(payload),
+  );
+  assert.equal(
+    await getActiveUsersCount("https://backend.example/api/", "token"),
+    21,
+  );
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, "https://backend.example/api/dashboard");
+  assert.equal(
+    new Headers(options.headers).get("authorization"),
+    "Bearer token",
+  );
+  assert.equal(options.cache, "no-store");
+  for (const invalid of [-1, 1.5, null, "21"]) {
+    payload = { data: { users_count: invalid } };
+    await assert.rejects(
+      getActiveUsersCount("https://backend.example/api", "token"),
+      /Invalid active user count/,
+    );
+  }
+});
+
 test("users errors distinguish backend authentication and authorization", () => {
   assert.equal(getUsersLoadError(401), "unauthorized");
   assert.equal(getUsersLoadError(403), "forbidden");
@@ -248,8 +418,7 @@ test("users mapping handles empty and nullable fields", () => {
 
 test("user creation validates fields and only sends supported fields", async (context) => {
   const form = (overrides = {}) => {
-    const data = new FormData();
-    const values = {
+    return {
       username: "alice",
       displayName: "Alice",
       email: "alice@example.com",
@@ -257,9 +426,9 @@ test("user creation validates fields and only sends supported fields", async (co
       password: "password",
       ...overrides,
     };
-    for (const [key, value] of Object.entries(values)) data.set(key, value);
-    return data;
   };
+  assert.equal(parseUserCreate(form({ username: " " })), null);
+  assert.equal(parseUserCreate(form({ displayName: " " })), null);
   assert.equal(parseUserCreate(form({ accessLevel: "ROOT" })), null);
   assert.equal(parseUserCreate(form({ accessLevel: "SUPER_ADMIN" })), null);
   assert.equal(parseUserCreate(form({ password: "short" })), null);

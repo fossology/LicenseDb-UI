@@ -8,9 +8,9 @@ import { Suspense } from "react";
 import { UsersPage } from "@/components/users-page";
 import { ApiError } from "@/lib/api";
 import { getBackendSession } from "@/lib/server-session";
-import { getUsers } from "@/lib/users";
+import { getActiveUsersCount, getUsers } from "@/lib/users";
 import { getUsersLoadError } from "@/lib/users-data";
-import type { UsersData, UsersLoadError } from "@/types/users";
+import type { UsersPageData, UsersLoadError } from "@/types/users";
 
 type SearchParams = { page?: string | string[]; limit?: string | string[] };
 
@@ -54,7 +54,7 @@ async function AuthenticatedUsers({
       ? pageNumber
       : 1;
   const limit = query.limit === "20" ? 20 : 10;
-  let data: UsersData | null = null;
+  let data: UsersPageData | null = null;
   let loadError: UsersLoadError = "unavailable";
   if (!process.env.LICENSEDB_API_URL || !session.backendAccessToken) {
     console.error(
@@ -62,12 +62,17 @@ async function AuthenticatedUsers({
     );
   } else {
     try {
-      data = await getUsers(
+      const users = await getUsers(
         process.env.LICENSEDB_API_URL,
         session.backendAccessToken,
         page,
         limit,
       );
+      const total = await getActiveUsersCount(
+        process.env.LICENSEDB_API_URL,
+        session.backendAccessToken,
+      );
+      data = { ...users, total };
     } catch (error) {
       loadError = getUsersLoadError(
         error instanceof ApiError ? error.status : undefined,

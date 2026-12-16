@@ -8,6 +8,15 @@ import type { JsonValue } from "./backend-auth";
 export type AuthMode = "credentials" | "oauth";
 type AuthEnvironment = Record<string, string | undefined>;
 
+export function getAuthProviderKey(
+  mode: AuthMode | null,
+  env: AuthEnvironment = process.env,
+) {
+  return mode === "credentials"
+    ? env.LICENSEDB_API_URL
+    : [env.OAUTH_CLIENT_ID, env.OAUTH_WELL_KNOWN_URL].join("|");
+}
+
 function isAllowedUrl(value: string | undefined, production: boolean) {
   if (!value) return false;
   try {

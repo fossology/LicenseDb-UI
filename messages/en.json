@@ -94,7 +94,7 @@
     "unavailable": "Unable to load users.",
     "retry": "Try again",
     "noUsers": "No users on this page.",
-    "showing": "Showing entries {from} to {to}",
+    "showing": "Showing {from} to {to} of {total} entries",
     "page": "Page {page}",
     "previous": "Previous",
     "next": "Next",

@@ -23,9 +23,23 @@ export type BackendUsersResponse = {
   data: BackendUser[] | null;
 };
 
+export type BackendUserCountResponse = {
+  data: { users_count: number | null } | null;
+};
+
+export type UsersPageData = UsersData & { total: number };
+
 export type UsersLoadError = "unauthorized" | "forbidden" | "unavailable";
 
 export type UserLevel = "USER" | "ADMIN" | "SUPER_ADMIN";
+
+export type UserCreateForm = {
+  username: string;
+  displayName: string;
+  email: string;
+  accessLevel: string;
+  password: string;
+};
 
 export type UserCreate = {
   user_name: string;

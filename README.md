@@ -30,7 +30,7 @@ language. Pages and their root layout live in `app/[locale]`.
 - Use `getTranslations` from `next-intl/server` in Server Components and
   `useTranslations` from `next-intl` in Client Components.
 - Import locale-aware `Link`, `useRouter`, and `redirect` from `i18n/navigation.ts`.
-- `proxy.ts` handles locale detection; API routes and static assets are excluded.
+- `proxy.ts` handles locale detection and users-page authorization; API routes and static assets are excluded.
 - `i18n/request.ts` uses the stable `next/root-params` API. Locales are prerendered
   with `generateStaticParams`, preserving the existing Cache Components setup.
   The provider tree streams inside Suspense and checks OAuth availability at
@@ -108,9 +108,9 @@ tokens are intended for the client, not as general-purpose API access tokens.
 current locale on return. Configuration is read at request time. Switching auth mode
 or provider rejects old session identities. User IDs are namespaced by provider.
 
-Sessions use encrypted JWT cookies with an eight-hour lifetime. The backend access
-token (the ID token in OAuth mode) is exposed to browser JavaScript for direct API
-calls, so an XSS vulnerability can disclose it. The session includes a stable user ID for
+Sessions use encrypted JWT cookies with an eight-hour lifetime. The backend
+access token (the ID token in OAuth mode) is exposed to browser JavaScript for
+direct API calls, so an XSS vulnerability can disclose it. The session includes a stable user ID for
 scoping personal-data query keys. This supplies authentication, not a complete
 authorization policy: enforce application permissions on the server at every
 protected operation. JWT sessions do not provide immediate server-side revocation;
@@ -140,13 +140,18 @@ The users page loads active users on the server using the sign-in token.
 Pagination is reflected in the URL; sorting applies only to the current page.
 Creating a user uses a shared authenticated client helper to obtain the current
 session and send a POST directly from the browser, following the SW360 frontend
-approach. The configured backend URL must be reachable from the browser and allow
-the frontend origin and Authorization header via CORS. The backend must enforce
-user-management permissions.
+approach. The configured backend URL must be reachable
+from the browser and allow the frontend origin and Authorization header via CORS.
+The backend must enforce user-management permissions.
 `SUPER_ADMIN` is an existing backend role, but the backend creation API accepts
 only `USER` and `ADMIN` as new user roles.
-The backend's active-user pagination count includes inactive users, so the page
-does not display a total; a full last page may lead to one empty next page.
+The users-list pagination count includes inactive users. The page instead uses
+the dashboard's active-user count for its total and pagination controls. Since
+the list and count are separate requests, concurrent changes can temporarily
+make them inconsistent.
+Before users-page rendering, the proxy checks the backend users endpoint and
+returns HTTP 403 when the backend denies access. Credential sessions close to
+expiry are refreshed via the configured `NEXTAUTH_URL` before this check.
 The users endpoint remains protected even when dashboard reads are public.
 A `401` means the backend did not accept the sign-in token; a `403` means the
 backend denied the account's permissions. Configure and provision backend OIDC
