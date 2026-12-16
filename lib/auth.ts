@@ -8,6 +8,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import {
   createOAuthProvider,
   getAuthConfiguration,
+  getAuthProviderKey,
 } from "./auth-configuration";
 import {
   createOAuthUser,
@@ -21,12 +22,7 @@ export function isAuthConfigured() {
 
 export function getAuthOptions(): NextAuthOptions {
   const config = getAuthConfiguration();
-  const providerKey =
-    config.mode === "credentials"
-      ? process.env.LICENSEDB_API_URL
-      : [process.env.OAUTH_CLIENT_ID, process.env.OAUTH_WELL_KNOWN_URL].join(
-          "|",
-        );
+  const providerKey = getAuthProviderKey(config.mode);
 
   return {
     secret: process.env.NEXTAUTH_SECRET,
@@ -108,6 +104,11 @@ export function getAuthOptions(): NextAuthOptions {
             session.user.image = null;
           }
         }
+        session.backendAccessToken = token.sub
+          ? token.authMode === "oauth"
+            ? token.oauthIdToken
+            : token.backendTokens?.accessToken
+          : undefined;
         return session;
       },
     },
