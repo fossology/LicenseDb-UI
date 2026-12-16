@@ -11,6 +11,18 @@ export type UsersData = {
   }[];
 };
 
+export type BackendUser = {
+  id: string;
+  user_name: string;
+  display_name: string | null;
+  user_email: string | null;
+  user_level: string | null;
+};
+
+export type BackendUsersResponse = {
+  data: BackendUser[] | null;
+};
+
 export type UsersLoadError = "unauthorized" | "forbidden" | "unavailable";
 
 export type UserLevel = "USER" | "ADMIN" | "SUPER_ADMIN";

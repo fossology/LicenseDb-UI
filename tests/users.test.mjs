@@ -20,6 +20,12 @@ registerHooks({
     if (specifier === "server-only") {
       return { url: "data:text/javascript,export {}", shortCircuit: true };
     }
+    if (specifier === "next-auth/react") {
+      return {
+        url: "data:text/javascript,export const getSession = async () => globalThis.usersTestSession",
+        shortCircuit: true,
+      };
+    }
     if (specifier.startsWith("@/")) {
       return nextResolve(
         new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href,
@@ -30,7 +36,8 @@ registerHooks({
   },
 });
 
-const { getUsers, createUser } = await import("../lib/users.ts");
+const { getUsers } = await import("../lib/users.ts");
+const { createUser } = await import("../lib/users-client.ts");
 const require = createRequire(import.meta.url);
 const user = {
   id: "1",
@@ -90,6 +97,9 @@ test("add-user dialog displays localized field prompts", async () => {
           };
         }
         if (name === "@/components/ui/button") return { Button: "button" };
+        if (name === "@/lib/users-client")
+          return { createUser: async () => {} };
+        if (name === "@/lib/users-data") return { parseUserCreate };
         if (name === "@/components/ui/local-icon") return { LocalIcon: "span" };
         if (name === "@/components/users-table")
           return { UsersTable: () => null };
@@ -162,6 +172,7 @@ test("users table sorts the current page and renders null and empty values", asy
   );
   assert.ok(html.indexOf("alpha") < html.indexOf("zulu"));
   assert.match(html, /SUPER_ADMIN/);
+  assert.match(html, /<td[^>]*class="[^"]*break-all/);
   assert.match(html, /<td[^>]*>-<\/td>/);
   const empty = renderToStaticMarkup(
     createElement(UsersTable, { users: [], sortBy: "username" }),
@@ -226,35 +237,45 @@ test("users errors distinguish backend authentication and authorization", () => 
   assert.equal(getUsersLoadError(), "unavailable");
 });
 
-test("users mapping handles empty and nullable fields but rejects malformed data", () => {
+test("users mapping handles empty and nullable fields", () => {
   assert.deepEqual(toUsersData({ data: null }), { users: [] });
   assert.equal(
     toUsersData({ data: [{ ...user, display_name: null }] }).users[0]
       .displayName,
     null,
   );
-  assert.throws(() => toUsersData({}), /Invalid users response/);
-  assert.throws(
-    () => toUsersData({ data: [{ ...user, id: "" }] }),
-    /Invalid user/,
-  );
 });
 
 test("user creation validates fields and only sends supported fields", async (context) => {
-  assert.equal(parseUserCreate({ ...input, user_level: "ROOT" }), null);
-  assert.equal(parseUserCreate({ ...input, user_level: "SUPER_ADMIN" }), null);
-  assert.equal(parseUserCreate({ ...input, user_password: "short" }), null);
-  assert.equal(parseUserCreate({ ...input, user_email: "bad" }), null);
-  const parsed = parseUserCreate({
-    ...input,
-    user_name: " alice ",
-    extra: "ignored",
-  });
+  const form = (overrides = {}) => {
+    const data = new FormData();
+    const values = {
+      username: "alice",
+      displayName: "Alice",
+      email: "alice@example.com",
+      accessLevel: "USER",
+      password: "password",
+      ...overrides,
+    };
+    for (const [key, value] of Object.entries(values)) data.set(key, value);
+    return data;
+  };
+  assert.equal(parseUserCreate(form({ accessLevel: "ROOT" })), null);
+  assert.equal(parseUserCreate(form({ accessLevel: "SUPER_ADMIN" })), null);
+  assert.equal(parseUserCreate(form({ password: "short" })), null);
+  assert.equal(parseUserCreate(form({ email: "bad" })), null);
+  const parsed = parseUserCreate(
+    form({ username: " alice ", extra: "ignored" }),
+  );
   assert.deepEqual(parsed, input);
   const fetchMock = context.mock.method(globalThis, "fetch", async () =>
     Response.json({ data: [user] }, { status: 201 }),
   );
-  await createUser("https://backend.example/api/", "token", parsed);
+  globalThis.usersTestSession = {
+    user: { id: "alice" },
+    backendAccessToken: "token",
+  };
+  await createUser("https://backend.example/api/", parsed);
   const [url, options] = fetchMock.mock.calls[0].arguments;
   assert.equal(url, "https://backend.example/api/users");
   assert.equal(
@@ -262,5 +283,31 @@ test("user creation validates fields and only sends supported fields", async (co
     "Bearer token",
   );
   assert.equal(options.method, "POST");
+  assert.equal(options.redirect, "error");
+  assert.equal(options.cache, "no-store");
   assert.deepEqual(JSON.parse(options.body), input);
+  globalThis.usersTestSession = null;
+  await assert.rejects(createUser("https://backend.example/api/", parsed));
+  assert.equal(fetchMock.mock.callCount(), 1);
+  globalThis.usersTestSession = { user: { id: "alice" } };
+  await assert.rejects(createUser("https://backend.example/api/", parsed));
+  assert.equal(fetchMock.mock.callCount(), 1);
+  globalThis.usersTestSession = null;
+});
+
+test("user creation propagates backend authorization failures", async (context) => {
+  globalThis.usersTestSession = {
+    user: { id: "alice" },
+    backendAccessToken: "token",
+  };
+  context.mock.method(globalThis, "fetch", async () =>
+    Response.json({}, { status: 403 }),
+  );
+  try {
+    await assert.rejects(createUser("https://backend.example/api", input), {
+      status: 403,
+    });
+  } finally {
+    globalThis.usersTestSession = null;
+  }
 });

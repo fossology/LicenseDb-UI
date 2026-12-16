@@ -8,7 +8,10 @@ export type BackendTokens = {
   expiresAt: number;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+function isRecord(value: JsonValue): value is { [key: string]: JsonValue } {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
@@ -17,7 +20,7 @@ function endpoint(baseUrl: string, path: string) {
 }
 
 function parseTokens(
-  body: unknown,
+  body: JsonValue,
   previousRefreshToken?: string,
 ): BackendTokens {
   if (!isRecord(body) || !isRecord(body.data)) {
@@ -97,7 +100,7 @@ export async function loginWithCredentials(
       },
     });
     if (!profile.ok) throw new Error("AuthenticationUnavailable");
-    const body: unknown = await profile.json();
+    const body: JsonValue = await profile.json();
     if (
       !isRecord(body) ||
       !Array.isArray(body.data) ||
@@ -105,7 +108,7 @@ export async function loginWithCredentials(
     ) {
       throw new Error("AuthenticationUnavailable");
     }
-    const user: unknown = body.data[0];
+    const user: JsonValue = body.data[0];
     if (!isRecord(user) || typeof user.id !== "string" || !user.id.trim()) {
       throw new Error("AuthenticationUnavailable");
     }

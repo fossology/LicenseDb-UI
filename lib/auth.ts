@@ -108,6 +108,11 @@ export function getAuthOptions(): NextAuthOptions {
             session.user.image = null;
           }
         }
+        session.backendAccessToken = token.sub
+          ? token.authMode === "oauth"
+            ? token.oauthIdToken
+            : token.backendTokens?.accessToken
+          : undefined;
         return session;
       },
     },

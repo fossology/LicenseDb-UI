@@ -5,14 +5,21 @@
 
 import {
   flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
+  createSortedRowModel,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
   type ColumnDef,
+  type RowData,
   type SortingState,
 } from "@tanstack/react-table";
 
-export function DataTable<TData>({
+export const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+});
+
+export function DataTable<TData extends RowData>({
   data,
   columns,
   sorting,
@@ -21,19 +28,18 @@ export function DataTable<TData>({
   tableClassName,
 }: {
   data: TData[];
-  columns: ColumnDef<TData>[];
+  columns: ColumnDef<typeof features, TData>[];
   sorting: SortingState;
   getRowId: (row: TData) => string;
   emptyMessage: string;
   tableClassName?: string;
 }) {
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data,
     columns,
     state: { sorting },
     getRowId,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
     renderFallbackValue: "-",
   });
   const rows = table.getRowModel().rows;
@@ -62,8 +68,8 @@ export function DataTable<TData>({
           {rows.length ? (
             rows.map((row) => (
               <tr key={row.id} className="text-dashboard-row">
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-4 py-3">
+                {row.getAllCells().map((cell) => (
+                  <td key={cell.id} className="break-all px-4 py-3">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
@@ -72,7 +78,7 @@ export function DataTable<TData>({
           ) : (
             <tr>
               <td
-                colSpan={table.getVisibleLeafColumns().length}
+                colSpan={table.getAllLeafColumns().length}
                 className="px-4 py-8 text-center text-dashboard-muted"
               >
                 {emptyMessage}

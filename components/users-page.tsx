@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { UsersTable, type UsersSortKey } from "@/components/users-table";
 import { useRouter } from "@/i18n/navigation";
+import { createUser } from "@/lib/users-client";
+import { parseUserCreate } from "@/lib/users-data";
 import type { UsersData, UsersLoadError } from "@/types/users";
 
 export function UsersPage({
@@ -16,11 +18,13 @@ export function UsersPage({
   loadError,
   page,
   limit,
+  backendUrl,
 }: {
   data: UsersData | null;
   loadError: UsersLoadError;
   page: number;
   limit: number;
+  backendUrl: string;
 }) {
   const t = useTranslations("UsersPage");
   const router = useRouter();
@@ -44,21 +48,15 @@ export function UsersPage({
     event.preventDefault();
     if (pending) return;
     const values = new FormData(event.currentTarget);
+    const user = parseUserCreate(values);
+    if (!user) {
+      setFormError(true);
+      return;
+    }
     setFormError(false);
     setPending(true);
     try {
-      const response = await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_name: values.get("username"),
-          display_name: values.get("displayName"),
-          user_email: values.get("email"),
-          user_level: values.get("accessLevel"),
-          user_password: values.get("password"),
-        }),
-      });
-      if (!response.ok) throw new Error("Unable to create user");
+      await createUser(backendUrl, user);
       setIsAdding(false);
       router.refresh();
     } catch {
@@ -72,7 +70,7 @@ export function UsersPage({
 
   return (
     <div className="min-h-svh bg-white text-dashboard-ink">
-      <header className="mx-8 flex min-h-16 items-center justify-between gap-4 border-b border-dashboard-header-border pt-2 pl-12 md:pl-0">
+      <header className="mx-8 flex min-h-16 flex-wrap items-center justify-between gap-4 border-b border-dashboard-header-border pt-2 pl-12 md:pl-0">
         <h1 className="text-2xl font-semibold text-dashboard-heading">
           {t("title")}
         </h1>

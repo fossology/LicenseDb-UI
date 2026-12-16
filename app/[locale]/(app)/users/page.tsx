@@ -81,6 +81,12 @@ async function AuthenticatedUsers({
     }
   }
   return (
-    <UsersPage data={data} loadError={loadError} page={page} limit={limit} />
+    <UsersPage
+      data={data}
+      loadError={loadError}
+      page={page}
+      limit={limit}
+      backendUrl={process.env.LICENSEDB_API_URL ?? ""}
+    />
   );
 }
