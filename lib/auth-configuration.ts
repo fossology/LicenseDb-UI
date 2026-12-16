@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 import type { OAuthConfig } from "next-auth/providers/oauth";
+import type { JsonValue } from "./backend-auth";
 
 export type AuthMode = "credentials" | "oauth";
 type AuthEnvironment = Record<string, string | undefined>;
@@ -49,7 +50,7 @@ export function getAuthConfiguration(env: AuthEnvironment = process.env) {
 
 export function createOAuthProvider(
   env: AuthEnvironment = process.env,
-): OAuthConfig<Record<string, unknown>> {
+): OAuthConfig<Record<string, JsonValue>> {
   const scope = env.OAUTH_SCOPE ?? "openid profile email";
 
   return {

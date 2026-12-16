@@ -42,7 +42,7 @@ registerHooks({
   },
 });
 
-test("OAuth retains the ID token on the server without exposing it in the session", async (context) => {
+test("OAuth exposes only the backend access token in the browser session", async (context) => {
   const env = {
     ...common,
     AUTH_MODE: "oauth",
@@ -77,7 +77,27 @@ test("OAuth retains the ID token on the server without exposing it in the sessio
   assert.equal((await callbacks.jwt({ token })).oauthIdToken, "test-id-token");
   const session = await callbacks.session({ session: { user: {} }, token });
   assert.equal(session.user.id, "oauth:user-123");
-  assert.equal(JSON.stringify(session).includes("test-id-token"), false);
+  assert.equal(session.backendAccessToken, "test-id-token");
+  assert.equal(
+    JSON.stringify(session).includes("test-provider-access-token"),
+    false,
+  );
+  const credentialsSession = await callbacks.session({
+    session: { user: {} },
+    token: {
+      sub: "credentials:user-123",
+      authMode: "credentials",
+      backendTokens: {
+        accessToken: "backend-token",
+        refreshToken: "refresh-secret",
+      },
+    },
+  });
+  assert.equal(credentialsSession.backendAccessToken, "backend-token");
+  assert.equal(
+    JSON.stringify(credentialsSession).includes("refresh-secret"),
+    false,
+  );
 
   const missing = await callbacks.jwt({
     token: {},

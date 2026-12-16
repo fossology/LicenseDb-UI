@@ -65,8 +65,9 @@ email login. No browser-side password storage or local password verification is 
 Login returns `{data: {access_token, refresh_token, expires_at}}`. The server
 uses that token to fetch `GET /api/v1/users/profile`, expecting `data` to contain
 one user, and maps `id`, `display_name`, and `user_email` into the session.
-Backend tokens stay in the encrypted HTTP-only NextAuth JWT and are never included
-in the browser session JSON. Passwords are never included in the session.
+The encrypted HTTP-only NextAuth JWT stores backend tokens. The browser session
+also exposes the backend access token for direct API calls; the refresh token and
+passwords are not included in the browser session.
 
 Before expiry, the JWT callback calls `POST /api/v1/refresh-token` with
 `{refresh_token}`. Invalid or failed refresh invalidates the app identity. Backend
@@ -107,8 +108,9 @@ tokens are intended for the client, not as general-purpose API access tokens.
 current locale on return. Configuration is read at request time. Switching auth mode
 or provider rejects old session identities. User IDs are namespaced by provider.
 
-Sessions use encrypted JWT cookies with an eight-hour lifetime. Provider access
-tokens are not exposed to the browser; the session includes a stable user ID for
+Sessions use encrypted JWT cookies with an eight-hour lifetime. The backend access
+token (the ID token in OAuth mode) is exposed to browser JavaScript for direct API
+calls, so an XSS vulnerability can disclose it. The session includes a stable user ID for
 scoping personal-data query keys. This supplies authentication, not a complete
 authorization policy: enforce application permissions on the server at every
 protected operation. JWT sessions do not provide immediate server-side revocation;
@@ -134,6 +136,23 @@ The dashboard sends the sign-in token to both endpoints, without requesting
 ID-token refresh is not implemented; sign in again when the token expires.
 Endpoints configured as public remain accessible directly without frontend login.
 
+The users page loads active users on the server using the sign-in token.
+Pagination is reflected in the URL; sorting applies only to the current page.
+Creating a user uses a shared authenticated client helper to obtain the current
+session and send a POST directly from the browser, following the SW360 frontend
+approach. The configured backend URL must be reachable from the browser and allow
+the frontend origin and Authorization header via CORS. The backend must enforce
+user-management permissions.
+`SUPER_ADMIN` is an existing backend role, but the backend creation API accepts
+only `USER` and `ADMIN` as new user roles.
+The backend's active-user pagination count includes inactive users, so the page
+does not display a total; a full last page may lead to one empty next page.
+The users endpoint remains protected even when dashboard reads are public.
+A `401` means the backend did not accept the sign-in token; a `403` means the
+backend denied the account's permissions. Configure and provision backend OIDC
+authentication separately, including issuer, signing keys, token audience and
+user-role mapping; a successful frontend login alone does not grant API access.
+
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`
 in Client Components; Server Components can continue using Next.js `fetch`.
@@ -143,6 +162,7 @@ support. `hooks/use-current-user.ts` is an authenticated query example for
 `/api/me`, with a user-specific key, no retained inactive cache, and no retries
 for client errors. Handle its loading, error, and success states in consuming UI.
 The generic return type is a compile-time contract, not runtime JSON validation.
+The users list relies on this contract for the backend response shape.
 
 The header clears the query cache before sign-in/sign-out. Scope any additional
 personal-data query keys by user identity and never publicly cache protected data.
