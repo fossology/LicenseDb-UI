@@ -7,6 +7,24 @@ import axios from 'axios';
 import { GetToken } from '../contexts/AuthContext.jsx';
 import isApiAuthenticated from '../utils/authSettings';
 
+/**
+ * Build an API URL with encoded query parameters, skipping nullish values.
+ * @param {string} path - Endpoint path relative to VITE_BASE_URL.
+ * @param {Record<string, unknown>} [query={}] - Query parameters map.
+ * @returns {string} Formatted URL with optional query string.
+ */
+const buildUrl = (path, query = {}) => {
+	const searchParams = new URLSearchParams();
+	Object.entries(query).forEach(([key, value]) => {
+		if (value !== undefined && value !== null) {
+			searchParams.append(key, String(value));
+		}
+	});
+	const queryString = searchParams.toString();
+	const baseUrl = `${import.meta.env.VITE_BASE_URL}/${path}`;
+	return queryString ? `${baseUrl}?${queryString}` : baseUrl;
+};
+
 export const fetchLicenses = async ({
 	page = 1,
 	limit = 10,
@@ -14,16 +32,16 @@ export const fetchLicenses = async ({
 	sortField,
 	sortOrder,
 	search,
-}) => {
-	const base_url = `${import.meta.env.VITE_BASE_URL}/licenses?active=true&page=${page}&limit=${limit}&sort_by=${sortField}&order_by=${sortOrder}`;
-	const paramString = Object.entries(params)
-		.map(
-			([key, value]) =>
-				`${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-		)
-		.join('&');
-	const searchString = search ? `&search=${encodeURIComponent(search)}` : '';
-	const url = `${base_url}&${paramString}${searchString}`;
+} = {}) => {
+	const url = buildUrl('licenses', {
+		active: true,
+		page,
+		limit,
+		...(sortField ? { sort_by: sortField } : {}),
+		...(sortOrder ? { order_by: sortOrder } : {}),
+		...(params ?? {}),
+		...(search ? { search } : {}),
+	});
 	const headers = {};
 	if (isApiAuthenticated('licenses', 'get')) {
 		const token = await GetToken();
@@ -51,19 +69,18 @@ export const fetchLicensePreviews = async () => {
 export const fetchObligations = async ({
 	page = 1,
 	limit = 10,
-	params = { active: true },
+	params = {},
 	sortOrder,
 	search,
-}) => {
-	const base_url = `${import.meta.env.VITE_BASE_URL}/obligations?page=${page}&limit=${limit}&order_by=${sortOrder}`;
-	const paramString = Object.entries(params)
-		.map(
-			([key, value]) =>
-				`${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-		)
-		.join('&');
-	const searchString = search ? `&search=${encodeURIComponent(search)}` : '';
-	const url = `${base_url}&${paramString}${searchString}`;
+} = {}) => {
+	const url = buildUrl('obligations', {
+		active: true,
+		page,
+		limit,
+		...(sortOrder ? { order_by: sortOrder } : {}),
+		...(params ?? {}),
+		...(search ? { search } : {}),
+	});
 	const headers = {};
 	if (isApiAuthenticated('obligations', 'get')) {
 		const token = await GetToken();
@@ -78,16 +95,14 @@ export const fetchObligations = async ({
 export const fetchUsers = async ({
 	page = 1,
 	limit = 10,
-	params = { active: true },
-}) => {
-	const base_url = `${import.meta.env.VITE_BASE_URL}/users?active=true&page=${page}&limit=${limit}`;
-	const paramString = Object.entries(params)
-		.map(
-			([key, value]) =>
-				`${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-		)
-		.join('&');
-	const url = `${base_url}&${paramString}`;
+	params = {},
+} = {}) => {
+	const url = buildUrl('users', {
+		active: true,
+		page,
+		limit,
+		...(params ?? {}),
+	});
 	const headers = {};
 	if (isApiAuthenticated('users', 'get')) {
 		const token = await GetToken();
@@ -99,15 +114,16 @@ export const fetchUsers = async ({
 	return response.data;
 };
 
-export const fetchAudits = async ({ page, limit, params = {} }) => {
-	const base_url = `${import.meta.env.VITE_BASE_URL}/audits?page=${page}&limit=${limit}`;
-	const paramString = Object.entries(params)
-		.map(
-			([key, value]) =>
-				`${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-		)
-		.join('&');
-	const url = `${base_url}&${paramString}`;
+export const fetchAudits = async ({
+	page = 1,
+	limit = 10,
+	params = {},
+} = {}) => {
+	const url = buildUrl('audits', {
+		page,
+		limit,
+		...(params ?? {}),
+	});
 	const headers = {};
 	if (isApiAuthenticated('audits', 'get')) {
 		const token = await GetToken();
@@ -116,12 +132,14 @@ export const fetchAudits = async ({ page, limit, params = {} }) => {
 	const response = await axios.get(url, {
 		headers,
 	});
-	const audits = response?.data.data;
-	return audits;
+	return response?.data?.data ?? [];
 };
 
-export const fetchAuditDetails = async ({ auditId }) => {
-	const base_url = `${import.meta.env.VITE_BASE_URL}/audits/${auditId}/changes`;
+export const fetchAuditDetails = async ({ auditId } = {}) => {
+	if (auditId === undefined || auditId === null || auditId === '') {
+		throw new Error('auditId is required');
+	}
+	const base_url = `${import.meta.env.VITE_BASE_URL}/audits/${encodeURIComponent(auditId)}/changes`;
 	const headers = {};
 	if (isApiAuthenticated('audits/{audit_id}/changes', 'get')) {
 		const token = await GetToken();
