@@ -4,7 +4,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
@@ -41,22 +40,16 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
       label: t("licenses"),
       value: data?.licensesCount,
       icon: "licenses_outline.svg",
-      action: t("viewLicenses"),
-      target: "licenses",
     },
     {
       label: t("obligations"),
       value: data?.obligationsCount,
       icon: "obligations_outline.svg",
-      action: t("viewObligations"),
-      target: "obligations",
     },
     {
       label: t("users"),
       value: data?.usersCount,
       icon: "clients_outline.svg",
-      action: t("viewUsers"),
-      target: "users",
     },
     {
       label: t("licenseChanges"),
@@ -97,10 +90,10 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
           aria-label={t("summary")}
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         >
-          {metrics.map(({ label, value, icon, action, target }) => (
+          {metrics.map(({ label, value, icon }) => (
             <article
               key={label}
-              className="flex min-h-36 flex-col justify-between rounded-md border border-dashboard-border bg-white p-4"
+              className="rounded-md border border-dashboard-border bg-white p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -117,15 +110,6 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                   />
                 </span>
               </div>
-              {action && target ? (
-                <Link
-                  href={`#${target}`}
-                  className="mt-3 flex items-center gap-1.5 border-t border-dashboard-divider pt-2.5 text-md font-medium text-ldb-light hover:text-ldb-hover-shade focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus"
-                >
-                  {action}
-                  <LocalIcon name="arrow_right_24px.svg" size={14} />
-                </Link>
-              ) : null}
             </article>
           ))}
         </section>
