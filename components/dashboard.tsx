@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { toRiskSegments } from "@/lib/dashboard-data";
-import { formatTimestamp } from "@/lib/utils";
+import { formatRiskPercentage, formatTimestamp } from "@/lib/utils";
 import type { DashboardData } from "@/types/dashboard";
 
 export function Dashboard({ data }: { data: DashboardData | null }) {
@@ -256,7 +256,8 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                         {t("riskLevel", { risk: segment.risk })}
                       </span>
                       <span className="shrink-0 text-dashboard-risk-value">
-                        {segment.count} ({segment.percentage.toFixed(1)}%)
+                        {segment.count} (
+                        {formatRiskPercentage(segment.percentage, locale)})
                       </span>
                     </li>
                   ))}

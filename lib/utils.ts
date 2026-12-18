@@ -4,6 +4,14 @@
 
 export { cn } from "cn";
 
+export function formatRiskPercentage(percentage: number, locale: string) {
+  return new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(percentage / 100);
+}
+
 export function formatTimestamp(timestamp: string | null, locale: string) {
   if (!timestamp) return "-";
   const date = new Date(timestamp);
