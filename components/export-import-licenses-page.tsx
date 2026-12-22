@@ -172,7 +172,7 @@ export function ExportImportLicensesPage() {
       </header>
       <main className="p-8">
         <TwoColumnLayout
-          className="md:grid-rows-[repeat(4,auto)] md:gap-y-3"
+          className="md:grid-rows-(--license-transfer-rows) md:gap-y-3"
           columnClassName="md:row-span-4 md:grid md:grid-rows-subgrid"
           first={
             <section className="grid content-start gap-3 md:row-span-4 md:grid-rows-subgrid">
@@ -261,7 +261,7 @@ export function ExportImportLicensesPage() {
         onClose={() => setPendingImport(null)}
         aria-labelledby="confirm-license-import-title"
         aria-describedby="confirm-license-import-description"
-        className="m-auto w-[calc(100%-2.5rem)] max-w-2xl rounded-sm bg-white p-8 text-dashboard-ink shadow-xl backdrop:bg-black/75"
+        className="m-auto w-(--license-dialog-width) max-w-2xl rounded-sm bg-white p-8 text-dashboard-ink shadow-xl backdrop:bg-black/75"
       >
         {pendingImport ? (
           <>

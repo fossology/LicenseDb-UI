@@ -30,6 +30,9 @@ function renderPage(query) {
   let table;
   let mutation;
   let markup;
+  let searchInput;
+  let queryOptions;
+  let debouncedSearch;
   const buttons = [];
   const submitted = [];
   const invalidated = [];
@@ -60,10 +63,22 @@ function renderPage(query) {
               },
             ];
           },
-          useDeferredValue: (value) => value,
           useRef: () => ({ current: null }),
           useEffect: () => {},
         };
+      if (name === "react/jsx-runtime") {
+        const runtime = require(name);
+        return {
+          ...runtime,
+          jsx: (type, props, key) => {
+            if (type === "input" && props.type === "search")
+              searchInput = props;
+            return runtime.jsx(type, props, key);
+          },
+        };
+      }
+      if (name === "@/hooks/use-debounced-value")
+        return { useDebouncedValue: (value) => debouncedSearch ?? value };
       if (name === "next-intl")
         return {
           useTranslations: () => (key, values) =>
@@ -71,7 +86,10 @@ function renderPage(query) {
         };
       if (name === "@tanstack/react-query")
         return {
-          useQuery: () => query,
+          useQuery: (options) => {
+            queryOptions = options;
+            return query;
+          },
           useQueryClient: () => queryClient,
           useMutation: (options) => {
             mutation = options;
@@ -118,11 +136,14 @@ function renderPage(query) {
   function render() {
     stateIndex = 0;
     buttons.length = 0;
+    footer = undefined;
     markup = renderToStaticMarkup(createElement(exports.LicensesPage));
   }
   render();
   return {
-    footer,
+    get footer() {
+      return footer;
+    },
     get table() {
       return table;
     },
@@ -139,8 +160,37 @@ function renderPage(query) {
     submitted,
     render,
     cached: () => cached,
+    get searchInput() {
+      return searchInput;
+    },
+    get queryOptions() {
+      return queryOptions;
+    },
+    setDebouncedSearch(value) {
+      debouncedSearch = value;
+    },
   };
 }
+
+test("search waits for the debounced value without showing stale results", () => {
+  const page = renderPage({
+    data: {
+      data: [{ id: "1" }],
+      pagination: { resourceCount: 1 },
+    },
+  });
+  page.setDebouncedSearch("");
+  page.searchInput.onChange({ target: { value: "MIT" } });
+  page.render();
+  assert.equal(page.queryOptions.enabled, false);
+  assert.equal(page.table.licenses.length, 0);
+  assert.equal(page.table.emptyMessage, "loading");
+  assert.equal(page.footer, undefined);
+  page.setDebouncedSearch("MIT");
+  page.render();
+  assert.equal(page.queryOptions.enabled, true);
+  assert.equal(page.queryOptions.queryKey[1].search, "MIT");
+});
 
 test("license pagination uses the shared footer and resets page size", () => {
   const { footer, updates } = renderPage({

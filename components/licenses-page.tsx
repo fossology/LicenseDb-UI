@@ -4,13 +4,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LicensesTable } from "@/components/licenses-table";
 import { Button } from "@/components/ui/button";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { TableFooter } from "@/components/ui/table-footer";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   deactivateLicense,
   getLicenses,
@@ -30,19 +31,21 @@ export function LicensesPage() {
   const [search, setSearch] = useState("");
   const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const deferredSearch = useDeferredValue(search);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const searchPending = search.trim() !== debouncedSearch;
   const query: LicenseListQuery = {
     page,
     limit,
-    search: deferredSearch,
+    search: debouncedSearch,
     sortOrder: "asc",
   };
   const licensesQuery = useQuery({
     queryKey: ["licenses", query],
     queryFn: () => getLicenses(baseUrl, query),
+    enabled: !searchPending,
   });
-  const licenses = licensesQuery.data?.data ?? [];
-  const pagination = licensesQuery.data?.pagination;
+  const licenses = searchPending ? [] : (licensesQuery.data?.data ?? []);
+  const pagination = searchPending ? undefined : licensesQuery.data?.pagination;
   const deletion = useMutation({
     mutationFn: ({ id }: { id: string; query: LicenseListQuery }) =>
       deactivateLicense(baseUrl, id),
@@ -126,11 +129,13 @@ export function LicensesPage() {
             }}
             deleting={deletion.isPending}
             emptyMessage={
-              licensesQuery.isError
-                ? t("unavailable")
-                : licensesQuery.isLoading
-                  ? t("loading")
-                  : t("noLicenses")
+              searchPending
+                ? t("loading")
+                : licensesQuery.isError
+                  ? t("unavailable")
+                  : licensesQuery.isLoading
+                    ? t("loading")
+                    : t("noLicenses")
             }
           />
           {pagination ? (
@@ -171,7 +176,7 @@ export function LicensesPage() {
           if (deletion.isPending) event.preventDefault();
         }}
         aria-labelledby="delete-license-dialog-title"
-        className="m-auto w-[calc(100%-2.5rem)] max-w-2xl rounded-sm bg-white p-8 text-dashboard-ink shadow-xl backdrop:bg-black/75"
+        className="m-auto w-(--license-dialog-width) max-w-2xl rounded-sm bg-white p-8 text-dashboard-ink shadow-xl backdrop:bg-black/75"
       >
         {selectedLicense ? (
           <div>

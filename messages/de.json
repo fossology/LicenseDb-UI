@@ -169,6 +169,7 @@
     "fullNamePlaceholder": "Vollstaendigen Namen eingeben",
     "text": "Lizenztext",
     "textPlaceholder": "Text eingeben",
+    "textRequired": "Geben Sie einen Lizenztext ein, der nicht nur aus Leerzeichen besteht.",
     "risk": "Risiko",
     "url": "URL",
     "urlPlaceholder": "Quell-URL eingeben",

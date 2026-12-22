@@ -5,10 +5,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   getLicense,
   getSimilarLicenses,
@@ -80,11 +81,7 @@ function LicenseFields({
   const details = useTranslations("LicenseDetails");
   const baseUrl = useLicenseApiUrl();
   const [licenseText, setLicenseText] = useState(license?.text ?? "");
-  const [searchText, setSearchText] = useState(licenseText);
-  useEffect(() => {
-    const timer = setTimeout(() => setSearchText(licenseText), 500);
-    return () => clearTimeout(timer);
-  }, [licenseText]);
+  const searchText = useDebouncedValue(licenseText, 500);
   const similarityQuery = useQuery({
     queryKey: ["license-similarity", searchText],
     queryFn: ({ signal }) => getSimilarLicenses(baseUrl, searchText, signal),
@@ -124,7 +121,7 @@ function LicenseFields({
   );
 
   return (
-    <div className="grid gap-x-3 gap-y-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(16rem,1.48fr)]">
+    <div className="grid gap-x-3 gap-y-4 md:grid-cols-(--license-form-columns)">
       <label className={labelClassName}>
         <span>
           {t("shortName")}
@@ -153,7 +150,7 @@ function LicenseFields({
           className={inputClassName}
         />
       </label>
-      <label className="grid min-w-0 grid-rows-[auto_1fr] gap-2 text-sm font-medium text-dashboard-ink md:row-span-6">
+      <label className="grid min-w-0 grid-rows-(--license-text-rows) gap-2 text-sm font-medium text-dashboard-ink md:row-span-6">
         <span>
           {t("text")}
           {required}
@@ -163,7 +160,12 @@ function LicenseFields({
           name="text"
           placeholder={t("textPlaceholder")}
           value={licenseText}
-          onChange={(event) => setLicenseText(event.target.value)}
+          onChange={(event) => {
+            event.currentTarget.setCustomValidity(
+              event.currentTarget.value.trim() ? "" : t("textRequired"),
+            );
+            setLicenseText(event.currentTarget.value);
+          }}
           disabled={disabled}
           className="h-56 w-full resize-none rounded border border-dashboard-input-border bg-white p-3 text-sm font-normal text-dashboard-ink outline-none placeholder:text-dashboard-input-text focus:border-ldb-focus focus:ring-2 focus:ring-ldb-focus/15 disabled:bg-dashboard-border md:h-full"
         />
@@ -290,13 +292,17 @@ function LicenseFields({
   );
 }
 
-function licensePayload(form: HTMLFormElement) {
+function licensePayload(form: HTMLFormElement, license?: License) {
   const values = new FormData(form);
+  const text = String(values.get("text") ?? "");
   return {
     spdx_id: String(values.get("spdx_id") ?? "").trim(),
     shortname: String(values.get("shortname") ?? "").trim(),
     fullname: String(values.get("fullname") ?? "").trim(),
-    text: String(values.get("text") ?? "").trim(),
+    text:
+      license && text === license.text.replace(/\r\n?/g, "\n")
+        ? license.text
+        : text,
     risk: Number(values.get("risk")),
     url: String(values.get("url") ?? "").trim(),
     notes: String(values.get("notes") ?? "").trim(),
@@ -318,7 +324,7 @@ export function LicenseForm({ id }: { id?: string }) {
   });
   const mutation = useMutation({
     mutationFn: async (form: HTMLFormElement) => {
-      await saveLicense(baseUrl, id, licensePayload(form));
+      await saveLicense(baseUrl, id, licensePayload(form, licenseQuery.data));
     },
     onSuccess: async () => {
       await Promise.all([
@@ -366,6 +372,12 @@ export function LicenseForm({ id }: { id?: string }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          const text = event.currentTarget.elements.namedItem("text");
+          if (text instanceof HTMLTextAreaElement && !text.value.trim()) {
+            text.setCustomValidity(t("textRequired"));
+            text.reportValidity();
+            return;
+          }
           mutation.mutate(event.currentTarget);
         }}
         className="flex min-h-0 flex-1 flex-col"

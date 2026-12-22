@@ -169,6 +169,7 @@
     "fullNamePlaceholder": "Enter full name",
     "text": "License Text",
     "textPlaceholder": "Enter Text",
+    "textRequired": "Enter license text that is not only whitespace.",
     "risk": "Risk",
     "url": "URL",
     "urlPlaceholder": "Enter source URL",

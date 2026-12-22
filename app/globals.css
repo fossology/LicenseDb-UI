@@ -136,6 +136,11 @@ SPDX-License-Identifier: GPL-2.0-only
 }
 
 :root {
+  --license-form-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, 1.48fr);
+  --license-text-rows: auto 1fr;
+  --license-transfer-rows: repeat(4, auto);
+  --license-picker-max-height: calc(100svh - 2rem);
+  --license-dialog-width: calc(100% - 2.5rem);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);

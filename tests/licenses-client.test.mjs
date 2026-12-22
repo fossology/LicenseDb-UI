@@ -143,6 +143,7 @@ test("detail and save requests target the selected backend record", async (t) =>
   assert.equal(calls[0].url, `${baseUrl}/licenses/id%2F1`);
   assert.equal(calls[1].options.method, "PATCH");
   assert.equal(JSON.parse(calls[1].options.body).shortname, "MIT");
+  assert.deepEqual(JSON.parse(calls[1].options.body).external_ref, {});
 });
 
 test("imports require overwrite consent and forward a backend multipart file", async (t) => {

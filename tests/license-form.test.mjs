@@ -12,7 +12,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 
-async function renderForm({ text = "", similarity = {} } = {}) {
+async function renderForm({ text = "", similarity = {}, license, id } = {}) {
   const source = await readFile(
     new URL("../components/license-form.tsx", import.meta.url),
     "utf8",
@@ -25,9 +25,51 @@ async function renderForm({ text = "", similarity = {} } = {}) {
   });
   const exports = {};
   const queries = [];
+  const saved = [];
+  const submitted = [];
+  let mutation;
+  let submitForm;
+  let textarea;
+  class TextArea {
+    constructor(value) {
+      this.value = value;
+      this.message = "";
+      this.reported = false;
+    }
+    setCustomValidity(message) {
+      this.message = message;
+    }
+    reportValidity() {
+      this.reported = true;
+    }
+  }
+  const runtime = require("react/jsx-runtime");
+  function capture(type, props, key, create) {
+    if (type === "form") submitForm = props;
+    if (type === "textarea" && props.name === "text") textarea = props;
+    return create(type, props, key);
+  }
   runInNewContext(outputText, {
     exports,
+    HTMLTextAreaElement: TextArea,
+    FormData: class {
+      constructor(values) {
+        this.values = values;
+      }
+      get(key) {
+        return this.values[key] ?? null;
+      }
+      has(key) {
+        return key in this.values;
+      }
+    },
     require(name) {
+      if (name === "react/jsx-runtime")
+        return {
+          ...runtime,
+          jsx: (type, props, key) => capture(type, props, key, runtime.jsx),
+          jsxs: (type, props, key) => capture(type, props, key, runtime.jsxs),
+        };
       if (name === "react")
         return {
           useState: (value) => [
@@ -43,11 +85,20 @@ async function renderForm({ text = "", similarity = {} } = {}) {
             queries.push(options);
             return options.queryKey[0] === "license-similarity"
               ? similarity
-              : { isLoading: false, isError: false };
+              : { isLoading: false, isError: false, data: license };
           },
-          useMutation: () => ({ isPending: false, isError: false }),
+          useMutation: (options) => {
+            mutation = options;
+            return {
+              isPending: false,
+              isError: false,
+              mutate: (form) => submitted.push(form),
+            };
+          },
           useQueryClient: () => ({}),
         };
+      if (name === "@/hooks/use-debounced-value")
+        return { useDebouncedValue: (value) => value };
       if (name === "@/components/ui/button")
         return {
           Button: ({ children }) => createElement("button", null, children),
@@ -56,7 +107,8 @@ async function renderForm({ text = "", similarity = {} } = {}) {
         return { LocalIcon: () => null };
       if (name === "@/components/license-api-provider")
         return { useLicenseApiUrl: () => "https://backend.example" };
-      if (name === "@/lib/licenses-client") return {};
+      if (name === "@/lib/licenses-client")
+        return { saveLicense: async (...args) => saved.push(args) };
       if (name === "@/i18n/navigation")
         return {
           Link: ({ children }) => createElement("a", null, children),
@@ -67,8 +119,14 @@ async function renderForm({ text = "", similarity = {} } = {}) {
   });
 
   return {
-    html: renderToStaticMarkup(createElement(exports.LicenseForm, {})),
+    html: renderToStaticMarkup(createElement(exports.LicenseForm, { id })),
     queries,
+    mutation,
+    saved,
+    submitted,
+    submitForm,
+    textarea,
+    TextArea,
   };
 }
 
@@ -95,6 +153,47 @@ test("required license labels keep their markers with the field names", async ()
     );
     assert.match(label, /required=""/);
   }
+});
+
+test("whitespace-only license text is rejected without changing valid text", async () => {
+  const form = await renderForm();
+  const text = new form.TextArea(" \n ");
+  const currentTarget = { elements: { namedItem: () => text } };
+  form.submitForm.onSubmit({ preventDefault() {}, currentTarget });
+  assert.equal(text.message, "textRequired");
+  assert.equal(text.reported, true);
+  assert.equal(form.submitted.length, 0);
+
+  text.value = "\n text \n";
+  form.textarea.onChange({ currentTarget: text });
+  assert.equal(text.message, "");
+  form.submitForm.onSubmit({ preventDefault() {}, currentTarget });
+  assert.equal(form.submitted.length, 1);
+});
+
+test("saving preserves license text whitespace and unchanged original line endings", async () => {
+  const formValues = {
+    shortname: "  MIT  ",
+    spdx_id: " MIT ",
+    fullname: " MIT License ",
+    text: "\n  first line\n\nlast line  \n",
+    risk: "2",
+  };
+  const create = await renderForm();
+  await create.mutation.mutationFn(formValues);
+  assert.equal(create.saved[0][2].text, formValues.text);
+  assert.equal(create.saved[0][2].shortname, "MIT");
+
+  const original = "\r\n  first line\r\n\r\nlast line  \r\n";
+  const edit = await renderForm({
+    id: "1",
+    license: { id: "1", text: original },
+  });
+  await edit.mutation.mutationFn(formValues);
+  assert.equal(edit.saved[0][2].text, original);
+
+  await edit.mutation.mutationFn({ ...formValues, text: "\n  changed  \n" });
+  assert.equal(edit.saved[1][2].text, "\n  changed  \n");
 });
 
 test("similarity section prompts for text and reports progress without a false no-match", async () => {

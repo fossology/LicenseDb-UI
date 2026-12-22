@@ -79,7 +79,7 @@ export async function saveLicense(
     {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(id ? { ...payload, external_ref: {} } : payload),
     },
   );
 }

@@ -5,13 +5,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { LocalIcon } from "@/components/ui/local-icon";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/ui/two-column-layout";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
 import { LicenseStatus } from "@/components/license-status";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getLicense, getLicenses } from "@/lib/licenses-client";
 import type { License } from "@/types/licenses";
 
@@ -48,14 +49,13 @@ function LicensePicker({
   const list = useTranslations("LicensesPage");
   const users = useTranslations("UsersPage");
   const baseUrl = useLicenseApiUrl();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const searchPending = search.trim() !== debouncedSearch;
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
   const licensesQuery = useQuery({
     queryKey: ["licenses", "picker", debouncedSearch, page],
     queryFn: () =>
@@ -65,25 +65,36 @@ function LicensePicker({
         limit: 20,
         sortOrder: "asc",
       }),
-    enabled: search.trim() === debouncedSearch,
+    enabled: !searchPending,
   });
   const licenses = licensesQuery.data?.data ?? [];
   const selectedLicense =
     licenses.find((license) => license.id === selectedId) ?? null;
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      searchRef.current?.focus();
+    }
+  }, []);
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
       aria-labelledby="license-picker-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+      className="m-auto w-(--license-dialog-width) max-w-2xl bg-transparent p-0 backdrop:bg-black/75"
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (selectedLicense) onChoose(selectedLicense);
+          if (selectedLicense) {
+            dialogRef.current?.close();
+            onChoose(selectedLicense);
+          }
         }}
-        className="max-h-[calc(100svh-2rem)] w-full max-w-2xl overflow-y-auto rounded-sm border border-dashboard-border bg-white p-8 text-dashboard-ink shadow-xl"
+        className="max-h-(--license-picker-max-height) w-full max-w-2xl overflow-y-auto rounded-sm border border-dashboard-border bg-white p-8 text-dashboard-ink shadow-xl"
       >
         <header className="flex items-center justify-between">
           <h2
@@ -96,7 +107,7 @@ function LicensePicker({
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
             aria-label={t("closePicker")}
             className="-mr-1 text-ldb-light hover:bg-license-accent-soft hover:text-ldb-hover"
           >
@@ -110,7 +121,7 @@ function LicensePicker({
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dashboard-input-text"
           />
           <input
-            autoFocus
+            ref={searchRef}
             type="search"
             value={search}
             onChange={(event) => {
@@ -124,12 +135,12 @@ function LicensePicker({
         </label>
         <fieldset className="mt-2 h-56 overflow-y-auto border border-dashboard-border px-2 py-1.5">
           <legend className="sr-only">{t("searchTitle")}</legend>
-          {licensesQuery.isError ? (
+          {searchPending || licensesQuery.isLoading ? (
+            <p className="py-4 text-center text-sm">{list("loading")}</p>
+          ) : licensesQuery.isError ? (
             <p className="py-4 text-center text-sm text-license-error">
               {t("unavailable")}
             </p>
-          ) : licensesQuery.isLoading || search.trim() !== debouncedSearch ? (
-            <p className="py-4 text-center text-sm">{list("loading")}</p>
           ) : licenses.length ? (
             licenses.map((license) => {
               const id = `compare-license-${license.id}`;
@@ -167,7 +178,7 @@ function LicensePicker({
             type="button"
             variant="outline"
             size="sm"
-            disabled={page <= 1}
+            disabled={searchPending || page <= 1}
             onClick={() => {
               setPage((value) => value - 1);
               setSelectedId(null);
@@ -180,6 +191,7 @@ function LicensePicker({
             variant="outline"
             size="sm"
             disabled={
+              searchPending ||
               !licensesQuery.data ||
               page >= licensesQuery.data.pagination.totalPages
             }
@@ -196,7 +208,7 @@ function LicensePicker({
             type="button"
             variant="outline"
             size="sm"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
             className="h-10 rounded-sm border-ldb-light px-4 text-sm text-ldb-light hover:bg-license-accent-soft hover:text-ldb-hover"
           >
             {t("cancel")}
@@ -211,7 +223,7 @@ function LicensePicker({
           </Button>
         </footer>
       </form>
-    </div>
+    </dialog>
   );
 }
 
@@ -291,17 +303,12 @@ export function CompareLicensesPage() {
   const [secondLicense, setSecondLicense] = useState<License | null>(null);
   const firstId = firstLicense?.id ?? searchParams.get("first");
   const firstDetailQuery = useQuery({
-    queryKey: ["license", firstId, "compare"],
+    queryKey: ["license", firstId],
     queryFn: () => getLicense(baseUrl, firstId!),
-    enabled: Boolean(firstId),
+    enabled: Boolean(firstId) && !firstLicense,
   });
-  const secondDetailQuery = useQuery({
-    queryKey: ["license", secondLicense?.id, "compare"],
-    queryFn: () => getLicense(baseUrl, secondLicense!.id),
-    enabled: Boolean(secondLicense?.id),
-  });
-  const firstDetail = firstDetailQuery.data ?? firstLicense;
-  const secondDetail = secondDetailQuery.data ?? secondLicense;
+  const firstDetail = firstLicense ?? firstDetailQuery.data;
+  const secondDetail = secondLicense;
 
   function chooseLicense(license: License) {
     if (openSlot === 1) setFirstLicense(license);
@@ -353,7 +360,7 @@ export function CompareLicensesPage() {
             )
           }
         />
-        {firstDetailQuery.isError || secondDetailQuery.isError ? (
+        {!firstLicense && firstDetailQuery.isError ? (
           <p className="mt-3 text-sm text-license-error">{t("unavailable")}</p>
         ) : null}
       </main>
