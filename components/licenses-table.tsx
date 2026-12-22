@@ -44,7 +44,7 @@ export function LicensesTable({
       {
         value: 4,
         label: t("riskOrange"),
-        className: "bg-license-risk-orange text-white",
+        className: "bg-license-risk-orange text-ldb-dark",
       },
       {
         value: 3,

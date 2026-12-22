@@ -231,6 +231,10 @@ test("similarity section displays matches, empty results and errors", async () =
   });
   assert.match(matches.html, /Example/);
   assert.match(matches.html, /96%/);
+  assert.match(
+    matches.html,
+    /class="[^"]*bg-license-risk-green text-white[^"]*">strongMatch<\/span>/,
+  );
   assert.doesNotMatch(matches.html, /noSimilarLicenses/);
 
   const empty = await renderForm({
@@ -242,4 +246,33 @@ test("similarity section displays matches, empty results and errors", async () =
   const failure = await renderForm({ text, similarity: { isError: true } });
   assert.match(failure.html, /similarityError/);
   assert.doesNotMatch(failure.html, /noSimilarLicenses/);
+});
+
+test("license badge colors meet normal-text contrast requirements", async () => {
+  const css = await readFile(
+    new URL("../app/globals.css", import.meta.url),
+    "utf8",
+  );
+  function color(name) {
+    const match = css.match(
+      new RegExp(`--color-${name}:\\s*(#[\\da-f]{6});`, "i"),
+    );
+    assert.ok(match, `missing color token ${name}`);
+    return match[1];
+  }
+  function luminance(hex) {
+    const channels = hex.match(/[\da-f]{2}/gi).map((part) => {
+      const value = parseInt(part, 16) / 255;
+      return value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  }
+  function contrast(first, second) {
+    const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  }
+  assert.ok(contrast("#ffffff", color("license-risk-green")) >= 4.5);
+  assert.ok(contrast(color("ldb-dark"), color("license-risk-orange")) >= 4.5);
 });

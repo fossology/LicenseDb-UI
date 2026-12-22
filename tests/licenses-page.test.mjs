@@ -315,6 +315,17 @@ test("the license table uses the shared table and passes the selected row to del
   };
   const table = exports.LicensesTable(props);
   assert.equal(table.type, DataTable);
+  const risk = table.props.columns.find(
+    (column) => column.accessorKey === "risk",
+  );
+  assert.match(
+    risk.cell({ row: { original: { risk: 4 } } }).props.className,
+    /bg-license-risk-orange text-ldb-dark/,
+  );
+  assert.match(
+    risk.cell({ row: { original: { risk: 2 } } }).props.className,
+    /bg-license-risk-green text-white/,
+  );
   const actions = table.props.columns.find((column) => column.id === "actions");
   const deleteButton = actions.cell({ row: { original: license } }).props
     .children[1];
