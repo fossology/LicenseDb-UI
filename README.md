@@ -132,6 +132,9 @@ audits from the backend with `no-store`; future pages should load their own data
 and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
 counts are shown as unavailable rather than as zero.
+Additional audit pages load directly from the browser using the current session.
+The configured backend URL must be reachable from the browser and allow the
+frontend origin and Authorization header via CORS.
 
 The dashboard sends the sign-in token to both endpoints, without requesting
 `/apiCollection`. If the token is missing, it does not call the backend. OAuth

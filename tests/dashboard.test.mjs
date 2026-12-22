@@ -4,7 +4,11 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { toDashboardData, toRiskSegments } from "../lib/dashboard-data.ts";
+import {
+  toDashboardData,
+  toRecentChanges,
+  toRiskSegments,
+} from "../lib/dashboard-data.ts";
 import { formatTimestamp } from "../lib/utils.ts";
 
 registerHooks({
@@ -24,6 +28,27 @@ registerHooks({
 
 const { getDashboardData } = await import("../lib/dashboard.ts");
 
+test("recent changes use username when the display name is blank", () => {
+  assert.deepEqual(
+    toRecentChanges([
+      {
+        user: { display_name: " ", user_name: "alice" },
+        type: "license",
+        type_id: "license-123",
+        timestamp: "2026-01-01",
+      },
+    ]),
+    [
+      {
+        actor: "alice",
+        type: "license",
+        entityId: "license-123",
+        timestamp: "2026-01-01",
+      },
+    ],
+  );
+});
+
 test("server dashboard loader authenticates both backend requests", async (context) => {
   const requests = [];
   context.mock.method(globalThis, "fetch", async (url, options) => {
@@ -31,14 +56,23 @@ test("server dashboard loader authenticates both backend requests", async (conte
     return Response.json(
       url.endsWith("/dashboard")
         ? { data: { licenses_count: 3 } }
-        : { data: [{ user: { user_name: "alice" }, type: "license" }] },
+        : {
+            data: [
+              {
+                user: { display_name: "Alice", user_name: "alice" },
+                type: "license",
+                type_id: "license-123",
+                timestamp: "2026-01-01",
+              },
+            ],
+          },
     );
   });
 
   const data = await getDashboardData("https://backend.example/api/", "secret");
 
   assert.equal(data.licensesCount, 3);
-  assert.equal(data.recentChanges[0].actor, "alice");
+  assert.equal(data.recentChanges[0].actor, "Alice");
   assert.deepEqual(requests.map((request) => request.url).sort(), [
     "https://backend.example/api/audits?limit=8&page=1",
     "https://backend.example/api/dashboard",
@@ -94,6 +128,7 @@ test("dashboard data maps backend counts, risks and audit users", () => {
         {
           user: { display_name: "Alice", user_name: "alice" },
           type: "license",
+          type_id: "license-123",
           timestamp: "2026-01-01",
         },
       ],
@@ -105,7 +140,12 @@ test("dashboard data maps backend counts, risks and audit users", () => {
       monthlyLicenseChangesCount: 1,
       riskLicenseFrequency: [{ risk: 2, count: 4 }],
       recentChanges: [
-        { actor: "Alice", type: "license", timestamp: "2026-01-01" },
+        {
+          actor: "Alice",
+          type: "license",
+          entityId: "license-123",
+          timestamp: "2026-01-01",
+        },
       ],
     },
   );
