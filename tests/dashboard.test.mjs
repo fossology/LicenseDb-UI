@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { toDashboardData, toRiskSegments } from "../lib/dashboard-data.ts";
-import { formatTimestamp } from "../lib/utils.ts";
+import { formatRiskPercentage, formatTimestamp } from "../lib/utils.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -167,6 +167,14 @@ test("risk chart percentages use risk totals and colors remain stable when reord
   assert.equal(first[0].color, reordered[1].color);
   assert.equal(first[1].color, reordered[0].color);
   assert.equal(toRiskSegments([{ risk: 0, count: 0 }])[0].percentage, 0);
+});
+
+test("risk percentages use the selected locale and one decimal place", () => {
+  assert.equal(formatRiskPercentage(12.5, "en"), "12.5%");
+  assert.equal(formatRiskPercentage(12.5, "de"), "12,5\u00a0%");
+  assert.equal(formatRiskPercentage(0, "de"), "0,0\u00a0%");
+  assert.equal(formatRiskPercentage(100, "en"), "100.0%");
+  assert.equal(formatRiskPercentage(100 / 3, "de"), "33,3\u00a0%");
 });
 
 test("timestamps use the selected locale and UTC", () => {
