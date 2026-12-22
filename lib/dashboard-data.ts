@@ -34,6 +34,7 @@ export function toRecentChanges(
   return audits.map((audit) => {
     const user = audit.user;
     return {
+      auditId: audit.id,
       actor: user.display_name.trim() ? user.display_name : user.user_name,
       type: audit.type,
       entityId: audit.type_id,

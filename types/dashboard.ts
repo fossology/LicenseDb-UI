@@ -10,6 +10,7 @@ export type BackendDashboard = {
 };
 
 export type BackendAudit = {
+  id: string;
   timestamp: string;
   type: string;
   type_id: string;
@@ -23,6 +24,7 @@ export type DashboardData = {
   monthlyLicenseChangesCount: number | null;
   riskLicenseFrequency: Array<{ risk: number; count: number }> | null;
   recentChanges: Array<{
+    auditId: string;
     actor: string;
     type: string;
     entityId: string;

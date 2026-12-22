@@ -32,6 +32,7 @@ test("recent changes use username when the display name is blank", () => {
   assert.deepEqual(
     toRecentChanges([
       {
+        id: "audit-123",
         user: { display_name: " ", user_name: "alice" },
         type: "license",
         type_id: "license-123",
@@ -40,6 +41,7 @@ test("recent changes use username when the display name is blank", () => {
     ]),
     [
       {
+        auditId: "audit-123",
         actor: "alice",
         type: "license",
         entityId: "license-123",
@@ -59,6 +61,7 @@ test("server dashboard loader authenticates both backend requests", async (conte
         : {
             data: [
               {
+                id: "audit-123",
                 user: { display_name: "Alice", user_name: "alice" },
                 type: "license",
                 type_id: "license-123",
@@ -126,6 +129,7 @@ test("dashboard data maps backend counts, risks and audit users", () => {
       },
       [
         {
+          id: "audit-123",
           user: { display_name: "Alice", user_name: "alice" },
           type: "license",
           type_id: "license-123",
@@ -141,6 +145,7 @@ test("dashboard data maps backend counts, risks and audit users", () => {
       riskLicenseFrequency: [{ risk: 2, count: 4 }],
       recentChanges: [
         {
+          auditId: "audit-123",
           actor: "Alice",
           type: "license",
           entityId: "license-123",

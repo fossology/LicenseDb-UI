@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: © 2026 Siemens AG
+// SPDX-FileContributor: Dearsh Oberoi <dearsh.oberoi@siemens.com>
+// SPDX-License-Identifier: GPL-2.0-only
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { ChangelogDialog } from "@/components/changelog-dialog";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { getAuditPage } from "@/lib/audits-client";
 import { AUDIT_PAGE_SIZE } from "@/lib/dashboard-data";
@@ -27,6 +32,9 @@ export function RecentChanges({
   );
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [selectedChange, setSelectedChange] = useState<Changes[number] | null>(
+    null,
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
@@ -76,11 +84,12 @@ export function RecentChanges({
   });
 
   const changeTypes = [
-    ...new Set(changes.flatMap((change) => (change.type ? [change.type] : []))),
+    "USER",
+    "LICENSE",
+    "OBLIGATION",
+    "TYPE",
+    "CLASSIFICATION",
   ];
-  const visibleChanges = changes.filter(
-    (change) => selectedType === "all" || change.type === selectedType,
-  );
 
   return (
     <article
@@ -114,33 +123,36 @@ export function RecentChanges({
         aria-label={t("recentChanges")}
         aria-busy={loading}
       >
-        {visibleChanges.length ? (
+        {changes.length ? (
           <ul className="divide-y divide-dashboard-divider px-4">
-            {visibleChanges.map((change, index) => (
-              <li
-                key={`${change.actor}-${change.timestamp}-${index}`}
-                className="flex items-center gap-3 py-2.5"
-              >
-                <span className="flex size-6 shrink-0 items-center justify-center">
-                  <LocalIcon name="history_24px.svg" size={20} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-medium text-dashboard-row">
-                    {change.actor}
-                  </p>
-                  <p className="mt-0.5 break-words text-base text-dashboard-muted">
-                    {t("changedEntityWithId", {
-                      entity: change.type.toLocaleLowerCase(),
-                      id: change.entityId,
-                    })}
-                  </p>
-                </div>
-                <time
-                  className="text-right text-base leading-6 text-dashboard-muted"
-                  dateTime={change.timestamp}
+            {changes.map((change) => (
+              <li key={change.auditId}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedChange(change)}
+                  className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus"
                 >
-                  {formatTimestamp(change.timestamp, locale)} UTC
-                </time>
+                  <span className="flex size-6 shrink-0 items-center justify-center">
+                    <LocalIcon name="history_24px.svg" size={20} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-medium text-dashboard-row">
+                      {change.actor}
+                    </p>
+                    <p className="mt-0.5 break-words text-base text-dashboard-muted">
+                      {t("changedEntityWithId", {
+                        entity: change.type.toLocaleLowerCase(),
+                        id: change.entityId,
+                      })}
+                    </p>
+                  </div>
+                  <time
+                    className="text-right text-base leading-6 text-dashboard-muted"
+                    dateTime={change.timestamp}
+                  >
+                    {formatTimestamp(change.timestamp, locale)} UTC
+                  </time>
+                </button>
               </li>
             ))}
           </ul>
@@ -171,6 +183,14 @@ export function RecentChanges({
         )}
         {hasMore && <div ref={sentinelRef} aria-hidden="true" />}
       </div>
+      {selectedChange && (
+        <ChangelogDialog
+          key={selectedChange.auditId}
+          change={selectedChange}
+          backendUrl={backendUrl}
+          onClose={() => setSelectedChange(null)}
+        />
+      )}
     </article>
   );
 }
