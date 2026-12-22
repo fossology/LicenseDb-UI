@@ -23,6 +23,19 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 The root URL redirects to `/en` or `/de` based on the locale cookie and browser
 language. Pages and their root layout live in `app/[locale]`.
 
+## License management
+
+License lists use backend pagination and search, with a default backend name
+sort. Separate sorting and filtering controls are not currently shown. Deleting
+a license marks it inactive; its data is retained.
+CSV exports prefix spreadsheet-active values and include a version marker
+column so LicenseDB can restore the original values on re-import. JSON exports
+retain the original values without spreadsheet-oriented changes.
+License requests use the authenticated browser session to call `LICENSEDB_API_URL`
+directly. The backend URL must be reachable by the browser and allow the
+frontend origin, `Authorization`, and the required request methods through CORS.
+The backend remains responsible for authorization.
+
 ## Internationalisation
 
 - Supported locales and the default locale are defined in `i18n/routing.ts`.
