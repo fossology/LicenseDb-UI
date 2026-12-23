@@ -167,6 +167,28 @@ test("audit client fetches and maps an authenticated page", async (context) => {
   assert.equal(requests[0].options.redirect, "error");
 });
 
+test("audit client sends the selected type to the backend", async (context) => {
+  globalThis.auditClientSession = {
+    user: { id: "alice" },
+    backendAccessToken: "secret",
+  };
+  const urls = [];
+  context.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(url);
+    return Response.json({ data: [] });
+  });
+  const signal = new AbortController().signal;
+  assert.deepEqual(
+    await getAuditPage("https://backend.example", 1, signal, "LICENSE"),
+    [],
+  );
+  await getAuditPage("https://backend.example", 1, signal);
+  assert.deepEqual(urls, [
+    "https://backend.example/audits?limit=8&page=1&type=LICENSE",
+    "https://backend.example/audits?limit=8&page=1",
+  ]);
+});
+
 test("audit client rejects missing sessions, invalid pages, and malformed responses", async (context) => {
   const signal = new AbortController().signal;
   globalThis.auditClientSession = null;

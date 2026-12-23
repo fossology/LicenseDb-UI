@@ -54,6 +54,7 @@ export function RecentChanges({
         backendUrl,
         page + 1,
         controller.signal,
+        selectedType === "all" ? undefined : selectedType,
       );
       if (controller.signal.aborted) return;
       setChanges((previous) => [...previous, ...result]);
@@ -62,9 +63,21 @@ export function RecentChanges({
     } catch {
       if (!controller.signal.aborted) setFailed(true);
     } finally {
-      inFlight.current = false;
+      if (abortRef.current === controller) inFlight.current = false;
       if (!controller.signal.aborted) setLoading(false);
     }
+  }
+
+  function changeType(type: string) {
+    abortRef.current?.abort();
+    inFlight.current = false;
+    setSelectedType(type);
+    // The observer below loads page 1 of the new type once the list is empty.
+    setChanges([]);
+    setPage(0);
+    setHasMore(true);
+    setLoading(false);
+    setFailed(false);
   }
 
   useEffect(() => {
@@ -104,7 +117,7 @@ export function RecentChanges({
           <span className="sr-only">{t("changeType")}</span>
           <select
             value={selectedType}
-            onChange={(event) => setSelectedType(event.target.value)}
+            onChange={(event) => changeType(event.target.value)}
             className="h-8 rounded border border-dashboard-input-border bg-white px-2 text-base text-dashboard-input-text outline-none focus:border-ldb-accent-strong focus:ring-2 focus:ring-ldb-accent-strong/15"
           >
             <option value="all">{t("allTypes")}</option>
