@@ -32,6 +32,7 @@ test("fetchJson rejects HTTP errors with their status", async (context) => {
   await assert.rejects(fetchJson("/api/me"), (error) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 401);
+    assert.equal(error.backendMessage, "Unauthorized");
     return true;
   });
 });

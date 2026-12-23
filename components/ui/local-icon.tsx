@@ -12,6 +12,7 @@ export type LocalIconName =
   | "chevron_right_24px.svg"
   | "clients_outline.svg"
   | "close_24px.svg"
+  | "copy_24px.svg"
   | "delete_24px.svg"
   | "edit_24px.svg"
   | "export_24px_login.svg"

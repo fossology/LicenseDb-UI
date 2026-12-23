@@ -16,6 +16,8 @@ export type BackendLicense = {
   OSIapproved?: boolean | null;
   text_updatable?: boolean | null;
   active?: boolean | null;
+  obligation_ids?: string[] | null;
+  external_ref?: Record<string, string | number | boolean | null> | null;
 };
 
 export type License = {
@@ -32,6 +34,8 @@ export type License = {
   osiApproved: boolean;
   textUpdatable: boolean;
   active: boolean;
+  obligationIds: string[];
+  externalRef: Record<string, string | number | boolean | null>;
 };
 
 export type LicensePayload = {
@@ -45,10 +49,25 @@ export type LicensePayload = {
   OSIapproved: boolean;
   copyleft: boolean;
   active: boolean;
+  text_updatable: boolean;
+  source: string;
+  obligation_ids?: string[];
+  external_ref: Record<string, string | number | boolean | null>;
 };
 
 export type SimilarLicense = {
   id: string;
   shortname: string | null;
   similarity: number;
+};
+
+export type LicensePreview = {
+  id: string;
+  shortname: string;
+};
+
+export type ObligationPreview = {
+  id: string;
+  topic: string;
+  type: string;
 };

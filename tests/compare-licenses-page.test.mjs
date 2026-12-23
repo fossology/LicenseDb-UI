@@ -25,8 +25,16 @@ function renderCompare({
   second = null,
   firstId = null,
   pickerOpen = false,
+  search = "",
+  previews = [],
 } = {}) {
-  const states = [pickerOpen ? 1 : null, first, second, "", 1, null];
+  const states = [
+    pickerOpen ? 1 : null,
+    first?.id ?? null,
+    second?.id ?? null,
+    search,
+    null,
+  ];
   const queries = [];
   const effects = [];
   const updates = [];
@@ -74,7 +82,11 @@ function renderCompare({
         return {
           useQuery: (options) => {
             queries.push(options);
-            return {};
+            if (options.queryKey[0] === "licenses") return { data: previews };
+            const license = [first, second].find(
+              (item) => item?.id === options.queryKey[1],
+            );
+            return { data: license };
           },
         };
       if (name === "@/components/ui/button")
@@ -102,14 +114,19 @@ function renderCompare({
   return { html, queries, effects, updates, dialog, dialogProps, searchInput };
 }
 
-test("comparison fetches a URL selection but reuses picker records", () => {
+test("comparison preloads previews and fetches only selected details", () => {
   const fromUrl = renderCompare({ firstId: "url-id" });
-  assert.equal(fromUrl.queries.length, 1);
+  assert.equal(fromUrl.queries.length, 3);
   assert.deepEqual(Array.from(fromUrl.queries[0].queryKey), [
+    "licenses",
+    "preview",
+  ]);
+  assert.deepEqual(Array.from(fromUrl.queries[1].queryKey), [
     "license",
     "url-id",
   ]);
-  assert.equal(fromUrl.queries[0].enabled, true);
+  assert.equal(fromUrl.queries[1].enabled, true);
+  assert.equal(fromUrl.queries[2].enabled, false);
 
   const selected = renderCompare({
     firstId: "url-id",
@@ -117,10 +134,25 @@ test("comparison fetches a URL selection but reuses picker records", () => {
     second: { id: "2", shortName: "Second" },
   });
 
-  assert.equal(selected.queries.length, 1);
-  assert.equal(selected.queries[0].enabled, false);
+  assert.equal(selected.queries.length, 3);
+  assert.equal(selected.queries[1].enabled, true);
+  assert.equal(selected.queries[2].enabled, true);
   assert.match(selected.html, /First/);
   assert.match(selected.html, /Second/);
+});
+
+test("picker filters preview IDs and shortnames locally", () => {
+  const previews = [
+    { id: "uuid-first", shortname: "MIT" },
+    { id: "uuid-second", shortname: "Apache" },
+  ];
+  const byName = renderCompare({ pickerOpen: true, search: "mit", previews });
+  assert.match(byName.html, /MIT \(uuid-first\)/);
+  assert.doesNotMatch(byName.html, /Apache/);
+  const byId = renderCompare({ pickerOpen: true, search: "SECOND", previews });
+  assert.match(byId.html, /Apache \(uuid-second\)/);
+  assert.doesNotMatch(byId.html, /MIT \(uuid-first\)/);
+  assert.equal(byId.queries.length, 3);
 });
 
 test("comparison picker opens a native modal and responds to closing", () => {

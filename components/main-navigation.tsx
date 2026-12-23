@@ -136,7 +136,7 @@ export function MainNavigation() {
                         ? "chevron_down_24px.svg"
                         : "chevron_right_24px.svg"
                     }
-                    className="ml-auto size-4 group-data-[collapsible=icon]:hidden"
+                    className="ml-auto size-4 brightness-0 invert group-data-[collapsible=icon]:hidden"
                   />
                 ) : null}
               </SidebarMenuButton>

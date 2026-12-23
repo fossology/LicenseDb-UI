@@ -28,7 +28,7 @@ export function LicensesPage() {
   const baseUrl = useLicenseApiUrl();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
+  const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -150,7 +150,7 @@ export function LicensesPage() {
                 setLimit(nextLimit);
                 setPage(1);
               }}
-              pageSizeOptions={[15, 30]}
+              pageSizeOptions={[10, 20]}
               labels={{
                 showing: t("showing", {
                   from: licenses.length ? (page - 1) * limit + 1 : 0,

@@ -201,15 +201,15 @@ test("license pagination uses the shared footer and resets page size", () => {
     },
   });
   assert.equal(footer.page, 1);
-  assert.equal(footer.pageSize, 15);
+  assert.equal(footer.pageSize, 10);
   assert.equal(footer.rowCount, 1);
   assert.equal(footer.total, 31);
   assert.equal(footer.labels.showing, "showing:1,1,31");
-  assert.deepEqual(Array.from(footer.pageSizeOptions), [15, 30]);
+  assert.deepEqual(Array.from(footer.pageSizeOptions), [10, 20]);
   footer.onPageChange(2);
   assert.equal(updates[0], 2);
-  footer.onPageSizeChange(30);
-  assert.equal(updates[1], 30);
+  footer.onPageSizeChange(20);
+  assert.equal(updates[1], 20);
   assert.equal(updates[0], 1);
 });
 
@@ -316,12 +316,23 @@ test("the license table uses the shared table and passes the selected row to del
   };
   const table = exports.LicensesTable(props);
   assert.equal(table.type, DataTable);
+  for (const [field, value] of [
+    ["spdxId", "LicenseRef-EXAMPLE-LONG-ID"],
+    ["shortName", "EXAMPLE-LONG-NAME"],
+  ]) {
+    const column = table.props.columns.find(
+      (item) => item.accessorKey === field,
+    );
+    const cell = column.cell({ row: { original: { [field]: value } } });
+    assert.match(cell.props.className, /\btruncate\b/);
+    assert.equal(cell.props.title, value);
+  }
   const risk = table.props.columns.find(
     (column) => column.accessorKey === "risk",
   );
   assert.match(
     risk.cell({ row: { original: { risk: 4 } } }).props.className,
-    /bg-license-risk-orange text-ldb-dark/,
+    /whitespace-nowrap.*bg-license-risk-orange text-ldb-dark/,
   );
   assert.match(
     risk.cell({ row: { original: { risk: 2 } } }).props.className,

@@ -31,7 +31,7 @@ SPDX-License-Identifier: GPL-2.0-only
   --text-9xl: calc(8rem * 1.125);
   --width-login-rail: 32%;
   --container-login: 26rem;
-  --container-license-table: 68.75rem;
+  --container-license-table: 54rem;
   --color-ldb-dark: #220c26;
   --color-ldb-hover-shade: #571d5e;
   --color-ldb-light: #74167e;
@@ -83,6 +83,8 @@ SPDX-License-Identifier: GPL-2.0-only
   --color-license-risk-orange: #f47b13;
   --color-license-risk-yellow: #ffd331;
   --color-license-risk-green: #2e863e;
+  --color-license-risk-blue: #19a8a8;
+  --color-license-risk-white: #ffffff;
   --color-license-ink-green: #164d23;
   --color-license-ink-warning: #684805;
   --color-license-success-soft: #f7fbf8;
@@ -135,9 +137,36 @@ SPDX-License-Identifier: GPL-2.0-only
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+.license-table th:nth-child(1),
+.license-table th:nth-child(2) {
+  width: 14%;
+}
+
+.license-table th:nth-child(3) {
+  width: 22%;
+}
+
+.license-table th:nth-child(4) {
+  width: 32%;
+}
+
+.license-table th:nth-child(5) {
+  width: 9%;
+}
+
+.license-table th:nth-child(6) {
+  width: 9%;
+}
+
+.license-table th,
+.license-table td {
+  padding-inline: calc(var(--spacing) * 2);
+}
+
 :root {
-  --license-form-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, 1.48fr);
+  --license-form-columns: minmax(0, 1fr) minmax(0, 1fr);
   --license-text-rows: auto 1fr;
+  --license-text-height: 28rem;
   --license-transfer-rows: repeat(4, auto);
   --license-picker-max-height: calc(100svh - 2rem);
   --license-dialog-width: calc(100% - 2.5rem);

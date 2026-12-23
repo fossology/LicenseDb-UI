@@ -38,9 +38,15 @@ export function LicensesTable({
         className: "bg-license-risk-green text-white",
       },
       {
+        value: 1,
+        label: t("riskBlue"),
+        className: "bg-license-risk-blue text-ldb-dark",
+      },
+      {
         value: 0,
         label: t("riskWhite"),
-        className: "border border-dashboard-border bg-white text-ldb-dark",
+        className:
+          "border border-dashboard-border bg-license-risk-white text-ldb-dark",
       },
       {
         value: 4,
@@ -60,7 +66,8 @@ export function LicensesTable({
         cell: ({ row }) => (
           <Link
             href={`/licenses/${row.original.id}`}
-            className="hover:text-ldb-light hover:underline"
+            className="block truncate font-semibold text-ldb-light hover:underline"
+            title={row.original.spdxId}
           >
             {row.original.spdxId || "-"}
           </Link>
@@ -70,18 +77,19 @@ export function LicensesTable({
         accessorKey: "shortName",
         header: t("shortName"),
         cell: ({ row }) => (
-          <Link
-            href={`/licenses/${row.original.id}`}
-            className="hover:text-ldb-light hover:underline"
-          >
+          <div className="truncate" title={row.original.shortName}>
             {row.original.shortName || "-"}
-          </Link>
+          </div>
         ),
       },
       {
         accessorKey: "fullName",
         header: t("fullName"),
-        cell: ({ row }) => row.original.fullName || "-",
+        cell: ({ row }) => (
+          <div className="truncate" title={row.original.fullName}>
+            {row.original.fullName || "-"}
+          </div>
+        ),
       },
       {
         accessorKey: "text",
@@ -100,7 +108,7 @@ export function LicensesTable({
           const option = riskOptions.find((item) => item.value === risk);
           return (
             <span
-              className={`inline-flex rounded px-2 py-0.5 text-sm font-medium ${option?.className ?? "bg-license-surface text-dashboard-input-text"}`}
+              className={`inline-flex rounded px-2 py-0.5 text-sm font-medium whitespace-nowrap ${option?.className ?? "bg-license-surface text-dashboard-input-text"}`}
             >
               {option?.label ?? risk ?? "-"}
             </span>
@@ -120,7 +128,7 @@ export function LicensesTable({
               aria-label={t("editLicense")}
               title={t("editLicense")}
             >
-              <LocalIcon name="edit_24px.svg" />
+              <LocalIcon name="edit_24px.svg" size={20} />
             </Button>
             <Button
               type="button"
@@ -132,7 +140,7 @@ export function LicensesTable({
               title={t("deleteLicense")}
               className="hover:bg-license-error-soft hover:text-license-error"
             >
-              <LocalIcon name="delete_24px.svg" />
+              <LocalIcon name="delete_24px.svg" size={20} />
             </Button>
           </div>
         ),
@@ -145,7 +153,7 @@ export function LicensesTable({
       columns={columns}
       getRowId={(license) => license.id}
       emptyMessage={emptyMessage}
-      tableClassName="min-w-license-table"
+      tableClassName="license-table min-w-license-table"
     />
   );
 }
