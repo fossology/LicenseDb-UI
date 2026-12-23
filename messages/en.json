@@ -54,9 +54,15 @@
     "changeType": "Change type",
     "allTypes": "All types",
     "changedEntity": "changed {entity}",
+    "changedEntityWithId": "changed {entity} with id {id}",
     "unknownUser": "Unknown user",
     "item": "item",
     "loading": "Loading...",
+    "auditLoadError": "Unable to load more changes.",
+    "changelogTitle": "{type} with ID {id}",
+    "closeChangelog": "Close changelog",
+    "changelogLoadError": "Unable to load the changelog.",
+    "noChangelog": "No changes found for this audit.",
     "unavailable": "Unable to load dashboard data.",
     "retry": "Try again",
     "riskDistribution": "License risk distribution",
@@ -64,6 +70,12 @@
     "noLicenseDistribution": "No license distribution data.",
     "riskLevel": "Risk {risk}",
     "licensesTotal": "Licenses: {count}"
+  },
+  "DiffViewer": {
+    "oldValue": "Previous",
+    "newValue": "Current",
+    "comparison": "{field} comparison",
+    "summary": "{added} added lines, {removed} removed lines"
   },
   "UsersPage": {
     "title": "Users",

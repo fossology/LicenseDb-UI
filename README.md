@@ -125,6 +125,11 @@ keep the session read inside a Suspense boundary, not at the top of a layout.
 
 ## Data Fetching
 
+`DiffViewer` in `components/diff-viewer.tsx` accepts a `changes` array with
+`fieldName`, `fieldValueOld`, and `fieldValueNew` for each field. It displays
+strings as text and formats other values as JSON. It is a reusable component and
+does not fetch audit changes itself.
+
 The app shell is shared, but dashboard data is loaded only by the dashboard
 page, after authentication. Its runtime work waits until navigation rather than
 running during prefetch. It requests the dashboard summary and the latest eight
@@ -132,6 +137,11 @@ audits from the backend with `no-store`; future pages should load their own data
 and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
 counts are shown as unavailable rather than as zero.
+Additional audit pages load directly from the browser using the current session.
+Selecting an audit loads its changelog from the backend and displays its field
+changes in the diff viewer.
+The configured backend URL must be reachable from the browser and allow the
+frontend origin and Authorization header via CORS.
 
 The dashboard sends the sign-in token to both endpoints, without requesting
 `/apiCollection`. If the token is missing, it does not call the backend. OAuth

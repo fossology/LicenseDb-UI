@@ -54,9 +54,15 @@
     "changeType": "Aenderungstyp",
     "allTypes": "Alle Typen",
     "changedEntity": "hat {entity} geaendert",
+    "changedEntityWithId": "hat {entity} mit der ID {id} geaendert",
     "unknownUser": "Unbekannter Benutzer",
     "item": "Element",
     "loading": "Wird geladen...",
+    "auditLoadError": "Weitere Änderungen konnten nicht geladen werden.",
+    "changelogTitle": "{type} mit der ID {id}",
+    "closeChangelog": "Änderungsprotokoll schließen",
+    "changelogLoadError": "Das Änderungsprotokoll konnte nicht geladen werden.",
+    "noChangelog": "Für diesen Audit-Eintrag wurden keine Änderungen gefunden.",
     "unavailable": "Dashboard-Daten konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
     "riskDistribution": "Lizenzrisikoverteilung",
@@ -64,6 +70,12 @@
     "noLicenseDistribution": "Keine Daten zur Lizenzverteilung.",
     "riskLevel": "Risiko {risk}",
     "licensesTotal": "Lizenzen: {count}"
+  },
+  "DiffViewer": {
+    "oldValue": "Vorher",
+    "newValue": "Aktuell",
+    "comparison": "Vergleich: {field}",
+    "summary": "{added} hinzugefuegte Zeilen, {removed} entfernte Zeilen"
   },
   "UsersPage": {
     "title": "Benutzer",

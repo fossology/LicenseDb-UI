@@ -7,6 +7,8 @@ import type {
   DashboardData,
 } from "@/types/dashboard";
 
+export const AUDIT_PAGE_SIZE = 8;
+
 export function toRiskSegments(
   risks: NonNullable<DashboardData["riskLicenseFrequency"]>,
 ) {
@@ -24,6 +26,21 @@ export function toRiskSegments(
     color: colors[entry.risk] ?? "#7b1a89",
     percentage: total ? (entry.count / total) * 100 : 0,
   }));
+}
+
+export function toRecentChanges(
+  audits: BackendAudit[],
+): DashboardData["recentChanges"] {
+  return audits.map((audit) => {
+    const user = audit.user;
+    return {
+      auditId: audit.id,
+      actor: user.display_name.trim() ? user.display_name : user.user_name,
+      type: audit.type,
+      entityId: audit.type_id,
+      timestamp: audit.timestamp,
+    };
+  });
 }
 
 export function toDashboardData(
@@ -78,19 +95,7 @@ export function toDashboardData(
       }))
     : null;
 
-  const recentChanges = audits.map((audit) => {
-    const user = audit?.user;
-    return {
-      actor:
-        typeof user?.display_name === "string" && user.display_name.trim()
-          ? user.display_name
-          : typeof user?.user_name === "string" && user.user_name.trim()
-            ? user.user_name
-            : null,
-      type: typeof audit?.type === "string" ? audit.type : null,
-      timestamp: typeof audit?.timestamp === "string" ? audit.timestamp : null,
-    };
-  });
+  const recentChanges = toRecentChanges(audits);
 
   return {
     licensesCount,
