@@ -26,6 +26,8 @@ registerHooks({
 const {
   getLicenses,
   getLicense,
+  getLicensePreviews,
+  getObligationPreviews,
   saveLicense,
   deactivateLicense,
   getSimilarLicenses,
@@ -126,7 +128,11 @@ test("detail and save requests target the selected backend record", async (t) =>
   const calls = [];
   mockFetch(t, async (url, options) => {
     calls.push({ url, options });
-    return Response.json({ data: [{ id: "id/1", shortname: "MIT" }] });
+    return Response.json({
+      data: [
+        { id: "id/1", shortname: "MIT", obligation_ids: [], external_ref: {} },
+      ],
+    });
   });
   assert.equal((await getLicense(baseUrl, "id/1")).id, "id/1");
   await saveLicense(baseUrl, "id/1", {
@@ -140,11 +146,47 @@ test("detail and save requests target the selected backend record", async (t) =>
     OSIapproved: true,
     copyleft: false,
     active: true,
+    text_updatable: true,
+    source: "custom",
+    external_ref: { license_suffix: "example" },
+    obligation_ids: ["obligation-id"],
   });
   assert.equal(calls[0].url, `${baseUrl}/licenses/id%2F1`);
   assert.equal(calls[1].options.method, "PATCH");
   assert.equal(JSON.parse(calls[1].options.body).shortname, "MIT");
-  assert.deepEqual(JSON.parse(calls[1].options.body).external_ref, {});
+  assert.deepEqual(JSON.parse(calls[1].options.body).external_ref, {
+    license_suffix: "example",
+  });
+  assert.deepEqual(JSON.parse(calls[1].options.body).obligation_ids, [
+    "obligation-id",
+  ]);
+});
+
+test("preview requests use lightweight endpoints and reject malformed responses", async (t) => {
+  let response = { licenses: [{ id: "l1", shortname: "MIT" }] };
+  mockFetch(t, async (url) => {
+    assert.match(url, /\/(licenses|obligations)\/preview\?active=true$/);
+    return Response.json(response);
+  });
+
+  assert.deepEqual(await getLicensePreviews(baseUrl), response.licenses);
+  response = { data: [{ id: "o1", type: "OBLIGATION", topic: "Notice" }] };
+  assert.deepEqual(await getObligationPreviews(baseUrl), response.data);
+  response = { data: [{ id: "o1" }] };
+  await assert.rejects(
+    getObligationPreviews(baseUrl),
+    /Invalid obligation preview/,
+  );
+});
+
+test("license detail rejects missing mapping data rather than risking an incomplete edit", async (t) => {
+  mockFetch(t, async () =>
+    Response.json({ data: [{ id: "1", shortname: "MIT" }] }),
+  );
+  await assert.rejects(
+    getLicense(baseUrl, "1"),
+    /missing obligation or external reference/,
+  );
 });
 
 test("imports require overwrite consent and forward a backend multipart file", async (t) => {

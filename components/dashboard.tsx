@@ -250,7 +250,7 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span
-                          className="h-6 w-9 shrink-0 rounded-sm"
+                          className="h-6 w-9 shrink-0 rounded-sm border border-dashboard-border"
                           style={{ backgroundColor: segment.color }}
                         />
                         {t("riskLevel", { risk: segment.risk })}

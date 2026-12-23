@@ -35,6 +35,15 @@ License requests use the authenticated browser session to call `LICENSEDB_API_UR
 directly. The backend URL must be reachable by the browser and allow the
 frontend origin, `Authorization`, and the required request methods through CORS.
 The backend remains responsible for authorization.
+License extension fields are read from `public/externalRef.yaml`. Deployments
+must configure its license fields to match the backend's generated external
+reference schema. Supported field types are `string`, `int`, and `boolean`,
+with `input`, `textarea`, or `checkbox` component types. Legacy
+`formComponentPath` values select the corresponding input, textarea, or
+checkbox, matching the old UI. An acknowledgement field appears only when it is
+configured and supported by the backend schema. Changes to the file require
+redeploying the frontend. If it cannot be loaded or is invalid, license saving
+is disabled so configured data is not silently discarded.
 
 ## Internationalisation
 

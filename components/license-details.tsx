@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
 import { LicenseStatus } from "@/components/license-status";
 import { getLicense } from "@/lib/licenses-client";
+import { getLicenseExternalFields } from "@/lib/external-ref-config";
 
 export function LicenseDetails({ id }: { id: string }) {
   const t = useTranslations("LicenseDetails");
@@ -19,6 +20,10 @@ export function LicenseDetails({ id }: { id: string }) {
   const query = useQuery({
     queryKey: ["license", id],
     queryFn: () => getLicense(baseUrl, id),
+  });
+  const externalFieldsQuery = useQuery({
+    queryKey: ["external-ref", "license"],
+    queryFn: getLicenseExternalFields,
   });
   const license = query.data;
   if (query.isLoading)
@@ -81,6 +86,12 @@ export function LicenseDetails({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-sm text-dashboard-input-text">
+                {t("source")}
+              </dt>
+              <dd>{license.source || "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-dashboard-input-text">
                 {t("notes")}
               </dt>
               <dd>{license.notes || "-"}</dd>
@@ -101,14 +112,29 @@ export function LicenseDetails({ id }: { id: string }) {
               <dt className="text-sm text-dashboard-input-text">
                 {t("obligation")}
               </dt>
-              <dd>{t("notAvailable")}</dd>
+              <dd>
+                {license.obligationIds.length
+                  ? license.obligationIds.join(", ")
+                  : t("notAvailable")}
+              </dd>
             </div>
-            <div>
-              <dt className="text-sm text-dashboard-input-text">
-                {t("acknowledgementText")}
-              </dt>
-              <dd>{t("notAvailable")}</dd>
-            </div>
+            {externalFieldsQuery.isError ? (
+              <div role="alert" className="text-license-error">
+                {t("externalFieldsError")}
+              </div>
+            ) : null}
+            {externalFieldsQuery.data?.map((field) => (
+              <div key={field.name}>
+                <dt className="text-sm text-dashboard-input-text">
+                  {field.label}
+                </dt>
+                <dd className="whitespace-pre-wrap">
+                  {license.externalRef[field.name] == null
+                    ? t("notAvailable")
+                    : String(license.externalRef[field.name])}
+                </dd>
+              </div>
+            ))}
             <div>
               <dt className="text-sm text-dashboard-input-text">
                 {t("otherLicenseName")}

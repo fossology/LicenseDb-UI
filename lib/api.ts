@@ -4,11 +4,17 @@
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly backendMessage: string | null;
 
-  constructor(status: number, statusText: string) {
+  constructor(
+    status: number,
+    statusText: string,
+    backendMessage: string | null = null,
+  ) {
     super(`Request failed: ${status} ${statusText}`);
     this.name = "ApiError";
     this.status = status;
+    this.backendMessage = backendMessage;
   }
 }
 
@@ -25,7 +31,29 @@ export async function fetchJson<T>(
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status, response.statusText);
+    let message: string | null = null;
+    if (response.headers.get("content-type")?.includes("application/json")) {
+      try {
+        const body: unknown = await response.json();
+        if (body && typeof body === "object") {
+          if (
+            "error" in body &&
+            typeof body.error === "string" &&
+            body.error.trim()
+          )
+            message = body.error;
+          else if (
+            "message" in body &&
+            typeof body.message === "string" &&
+            body.message.trim()
+          )
+            message = body.message;
+        }
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+    throw new ApiError(response.status, response.statusText, message);
   }
 
   return response.json() as Promise<T>;

@@ -10,6 +10,8 @@ import { validateLicenses, type TransferLicense } from "@/lib/license-transfer";
 import type {
   BackendLicense,
   LicensePayload,
+  LicensePreview,
+  ObligationPreview,
   SimilarLicense,
 } from "@/types/licenses";
 
@@ -66,7 +68,53 @@ export async function getLicense(baseUrl: string, id: string) {
   );
   const license = response.data?.[0];
   if (!license) throw new Error("License not found.");
+  if (
+    !Array.isArray(license.obligation_ids) ||
+    !license.external_ref ||
+    typeof license.external_ref !== "object" ||
+    Array.isArray(license.external_ref)
+  )
+    throw new Error(
+      "License detail is missing obligation or external reference data.",
+    );
   return toLicense(license);
+}
+
+export async function getLicensePreviews(baseUrl: string) {
+  const response = await fetchAuthenticated<{
+    licenses: LicensePreview[] | null;
+  }>(baseUrl, "licenses/preview?active=true");
+  if (
+    response.licenses !== null &&
+    (!Array.isArray(response.licenses) ||
+      !response.licenses.every(
+        (item) =>
+          item &&
+          typeof item.id === "string" &&
+          typeof item.shortname === "string",
+      ))
+  )
+    throw new Error("Invalid license preview response.");
+  return response.licenses ?? [];
+}
+
+export async function getObligationPreviews(baseUrl: string) {
+  const response = await fetchAuthenticated<{
+    data: ObligationPreview[] | null;
+  }>(baseUrl, "obligations/preview?active=true");
+  if (
+    response.data !== null &&
+    (!Array.isArray(response.data) ||
+      !response.data.every(
+        (item) =>
+          item &&
+          typeof item.id === "string" &&
+          typeof item.topic === "string" &&
+          typeof item.type === "string",
+      ))
+  )
+    throw new Error("Invalid obligation preview response.");
+  return response.data ?? [];
 }
 
 export async function saveLicense(
@@ -80,7 +128,7 @@ export async function saveLicense(
     {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(id ? { ...payload, external_ref: {} } : payload),
+      body: JSON.stringify(payload),
     },
   );
 }

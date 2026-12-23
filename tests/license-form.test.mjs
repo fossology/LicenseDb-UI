@@ -12,8 +12,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+class FakeApiError extends Error {
+  constructor(message) {
+    super();
+    this.backendMessage = message;
+  }
+}
 
-async function renderForm({ text = "", similarity = {}, license, id } = {}) {
+async function renderForm({
+  text = "",
+  similarity = {},
+  license,
+  id,
+  fields = [],
+  obligations = [],
+  obligationsError = false,
+  configError = false,
+  saveError = null,
+  clipboardWrite = async () => {},
+} = {}) {
   const source = await readFile(
     new URL("../components/license-form.tsx", import.meta.url),
     "utf8",
@@ -28,9 +45,11 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
   const queries = [];
   const saved = [];
   const submitted = [];
+  const stateUpdates = [];
   let mutation;
   let submitForm;
   let textarea;
+  let copyButton;
   class TextArea {
     constructor(value) {
       this.value = value;
@@ -44,26 +63,37 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
       this.reported = true;
     }
   }
+  class FakeFormData {
+    constructor(values) {
+      this.values = Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [
+          key,
+          Array.isArray(value) ? [...value] : value,
+        ]),
+      );
+    }
+    get(key) {
+      return this.values[key] ?? null;
+    }
+    getAll(key) {
+      return this.values[key] ?? [];
+    }
+    has(key) {
+      return key in this.values;
+    }
+  }
   const runtime = require("react/jsx-runtime");
   function capture(type, props, key, create) {
     if (type === "form") submitForm = props;
     if (type === "textarea" && props.name === "text") textarea = props;
+    if (props["aria-label"] === "copyLicenseId") copyButton = props;
     return create(type, props, key);
   }
   runInNewContext(outputText, {
     exports,
     HTMLTextAreaElement: TextArea,
-    FormData: class {
-      constructor(values) {
-        this.values = values;
-      }
-      get(key) {
-        return this.values[key] ?? null;
-      }
-      has(key) {
-        return key in this.values;
-      }
-    },
+    navigator: { clipboard: { writeText: clipboardWrite } },
+    FormData: FakeFormData,
     require(name) {
       if (name === "react/jsx-runtime")
         return {
@@ -75,7 +105,7 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
         return {
           useState: (value) => [
             typeof value === "string" ? text : value,
-            () => {},
+            (next) => stateUpdates.push(next),
           ],
           useEffect: () => {},
         };
@@ -84,15 +114,33 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
         return {
           useQuery: (options) => {
             queries.push(options);
-            return options.queryKey[0] === "license-similarity"
-              ? similarity
-              : { isLoading: false, isError: false, data: license };
+            if (options.queryKey[0] === "license-similarity") return similarity;
+            if (options.queryKey[0] === "external-ref")
+              return {
+                data: fields,
+                isError: configError,
+              };
+            if (options.queryKey[0] === "obligations")
+              return {
+                data: obligations,
+                isError: obligationsError,
+              };
+            return { isLoading: false, isError: false, data: license };
           },
           useMutation: (options) => {
-            mutation = options;
+            mutation = {
+              ...options,
+              mutationFn: (values) =>
+                options.mutationFn(
+                  values instanceof FakeFormData
+                    ? values
+                    : new FakeFormData(values),
+                ),
+            };
             return {
               isPending: false,
-              isError: false,
+              isError: Boolean(saveError),
+              error: saveError,
               mutate: (form) => submitted.push(form),
             };
           },
@@ -110,6 +158,9 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
         return { useLicenseApiUrl: () => "https://backend.example" };
       if (name === "@/lib/licenses-client")
         return { saveLicense: async (...args) => saved.push(args) };
+      if (name === "@/lib/external-ref-config")
+        return { getLicenseExternalFields: () => {} };
+      if (name === "@/lib/api") return { ApiError: FakeApiError };
       if (name === "@/i18n/navigation")
         return {
           Link: ({ children }) => createElement("a", null, children),
@@ -128,8 +179,38 @@ async function renderForm({ text = "", similarity = {}, license, id } = {}) {
     submitForm,
     textarea,
     TextArea,
+    copyButton,
+    stateUpdates,
   };
 }
+
+test("editing exposes the read-only ID and reports clipboard success or failure", async () => {
+  let copied;
+  const form = await renderForm({
+    id: "license-id",
+    license: { id: "license-id", text: "" },
+    clipboardWrite: async (value) => {
+      copied = value;
+    },
+  });
+  assert.match(form.html, /id="license-id"[^>]*readOnly=""/);
+  assert.match(form.html, /value="license-id"/);
+  await form.copyButton.onClick();
+  assert.equal(copied, "license-id");
+  assert.equal(form.stateUpdates.at(-1), "copied");
+
+  const failure = await renderForm({
+    id: "license-id",
+    license: { id: "license-id", text: "" },
+    clipboardWrite: async () => {
+      throw new Error("Clipboard unavailable");
+    },
+  });
+  await failure.copyButton.onClick();
+  assert.equal(failure.stateUpdates.at(-1), "error");
+  const create = await renderForm();
+  assert.equal(create.copyButton, undefined);
+});
 
 test("required license labels keep their markers with the field names", async () => {
   const { html } = await renderForm();
@@ -172,6 +253,24 @@ test("whitespace-only license text is rejected without changing valid text", asy
   assert.equal(form.submitted.length, 1);
 });
 
+test("submit snapshots field values before the form is disabled", async () => {
+  const form = await renderForm();
+  const text = new form.TextArea("license text");
+  const currentTarget = {
+    elements: { namedItem: () => text },
+    text: text.value,
+    shortname: "before",
+    risk: "2",
+    text_updatable: "on",
+  };
+  form.submitForm.onSubmit({ preventDefault() {}, currentTarget });
+  currentTarget.shortname = "after";
+  delete currentTarget.text_updatable;
+  await form.mutation.mutationFn(form.submitted[0]);
+  assert.equal(form.saved[0][2].shortname, "before");
+  assert.equal(form.saved[0][2].text_updatable, true);
+});
+
 test("saving preserves license text whitespace and unchanged original line endings", async () => {
   const formValues = {
     shortname: "  MIT  ",
@@ -195,6 +294,127 @@ test("saving preserves license text whitespace and unchanged original line endin
 
   await edit.mutation.mutationFn({ ...formValues, text: "\n  changed  \n" });
   assert.equal(edit.saved[1][2].text, "\n  changed  \n");
+});
+
+test("saving retains inactive obligation IDs and submits configured fields", async () => {
+  const form = await renderForm({
+    id: "1",
+    license: {
+      id: "1",
+      text: "text",
+      obligationIds: ["active", "inactive"],
+      externalRef: { suffix: "old" },
+    },
+    fields: [
+      {
+        name: "suffix",
+        label: "Suffix",
+        type: "string",
+        componentType: "input",
+      },
+      {
+        name: "enabled",
+        label: "Enabled",
+        type: "boolean",
+        componentType: "checkbox",
+      },
+    ],
+    obligations: [{ id: "active", type: "OBLIGATION", topic: "Notice" }],
+  });
+  assert.match(form.html, /Suffix/);
+  assert.match(form.html, /Notice/);
+  assert.match(form.html, /<option value="active" selected="">/);
+  await form.mutation.mutationFn({
+    text: "text",
+    risk: "2",
+    obligations: ["active"],
+    "external_ref.suffix": "new",
+    "external_ref.enabled": "on",
+    text_updatable: "on",
+  });
+  const payload = JSON.parse(JSON.stringify(form.saved[0][2]));
+  assert.deepEqual(payload.obligation_ids, ["active", "inactive"]);
+  assert.deepEqual(payload.external_ref, { suffix: "new", enabled: true });
+  assert.equal(payload.text_updatable, true);
+
+  const unavailable = await renderForm({ obligationsError: true });
+  await unavailable.mutation.mutationFn({ text: "text", risk: "2" });
+  assert.equal("obligation_ids" in unavailable.saved[0][2], false);
+  assert.match(unavailable.html, /obligationsError/);
+});
+
+test("extension edits preserve unset fields and submit changed values", async () => {
+  const fields = [
+    {
+      name: "acknowledgement",
+      label: "Acknowledgement",
+      type: "string",
+      componentType: "textarea",
+    },
+    {
+      name: "enabled",
+      label: "Enabled",
+      type: "boolean",
+      componentType: "checkbox",
+    },
+    { name: "count", label: "Count", type: "int", componentType: "input" },
+  ];
+  const form = await renderForm({
+    id: "1",
+    license: {
+      id: "1",
+      text: "text",
+      obligationIds: [],
+      externalRef: { acknowledgement: "old", enabled: null, count: null },
+    },
+    fields,
+  });
+  assert.match(form.html, /<textarea[^>]*name="external_ref.acknowledgement"/);
+  await form.mutation.mutationFn({
+    text: "text",
+    risk: "2",
+    source: "manual",
+    text_updatable: "on",
+    "external_ref.acknowledgement": "new",
+    "external_ref.count": "",
+  });
+  const payload = JSON.parse(JSON.stringify(form.saved[0][2]));
+  assert.deepEqual(payload.external_ref, { acknowledgement: "new" });
+  assert.equal(payload.source, "manual");
+  assert.equal(payload.text_updatable, true);
+
+  await form.mutation.mutationFn({
+    text: "text",
+    risk: "2",
+    "external_ref.acknowledgement": "old",
+    "external_ref.enabled": "on",
+    "external_ref.count": "3",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(form.saved[1][2].external_ref)), {
+    enabled: true,
+    count: 3,
+  });
+
+  await assert.rejects(
+    form.mutation.mutationFn({
+      text: "text",
+      "external_ref.count": "1.5",
+    }),
+    /Invalid external reference integer/,
+  );
+});
+
+test("backend save failures are displayed prominently and configuration failures block saving", async () => {
+  const failed = await renderForm({
+    saveError: new FakeApiError("Text is not updatable"),
+  });
+  assert.match(failed.html, /role="alert"[^>]*>[\s\S]*Text is not updatable/);
+  const configFailure = await renderForm({ configError: true });
+  assert.match(configFailure.html, /externalFieldsError/);
+  await assert.rejects(
+    configFailure.mutation.mutationFn({ text: "text" }),
+    /configuration is unavailable/,
+  );
 });
 
 test("similarity section prompts for text and reports progress without a false no-match", async () => {
@@ -231,6 +451,8 @@ test("similarity section displays matches, empty results and errors", async () =
     },
   });
   assert.match(matches.html, /Example/);
+  assert.match(matches.html, /Example \(1\)/);
+  assert.match(matches.html, /title="Example \(1\)"/);
   assert.match(matches.html, /96%/);
   assert.match(
     matches.html,
