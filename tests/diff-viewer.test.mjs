@@ -95,4 +95,15 @@ test("viewer renders independent open sections with escaped highlighted text", a
   assert.match(html, /&lt;/);
   assert.doesNotMatch(html, /<new>/);
   assert.match(html, /aria-label="comparison"/);
+  const labeledHtml = renderToStaticMarkup(
+    createElement(exports.DiffViewer, {
+      changes: [
+        { fieldName: "Text", fieldValueOld: "old", fieldValueNew: "new" },
+      ],
+      oldLabel: "First license",
+      newLabel: "Second license",
+    }),
+  );
+  assert.match(labeledHtml, /aria-label="First license"/);
+  assert.match(labeledHtml, /aria-label="Second license"/);
 });

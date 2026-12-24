@@ -23,6 +23,38 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 The root URL redirects to `/en` or `/de` based on the locale cookie and browser
 language. Pages and their root layout live in `app/[locale]`.
 
+## License management
+
+License lists use backend pagination and search, with a default backend name
+sort. Separate sorting and filtering controls are not currently shown. Deleting
+a license marks it inactive; its data is retained.
+CSV exports prefix spreadsheet-active values and include a version marker
+column so LicenseDB can restore the original values on re-import. JSON exports
+retain the original values without spreadsheet-oriented changes.
+License imports with an ID can contain only the fields to update; confirmation
+is required before importing IDs. Verify that the deployed backend supports
+partial imports and preserves omitted fields before using this feature. For
+CSV imports, columns included in the file represent supplied fields; empty
+string cells are supplied as empty strings.
+License requests use the authenticated browser session to call `LICENSEDB_API_URL`
+directly. The backend URL must be reachable by the browser and allow the
+frontend origin, `Authorization`, and the required request methods through CORS.
+The backend remains responsible for authorization.
+License extension fields are read from `public/externalRef.yaml`. Deployments
+must configure its license fields to match the backend's generated external
+reference schema. Supported field types are `string`, `int`, and `boolean`,
+with `input`, `textarea`, or `checkbox` component types. Legacy
+`formComponentPath` values select the corresponding input, textarea, or
+checkbox, matching the old UI. An acknowledgement field appears only when it is
+configured and supported by the backend schema. Changes to the file require
+redeploying the frontend. If it cannot be loaded or is invalid, license saving
+is disabled so configured data is not silently discarded.
+Selecting a similarity result compares it with the current unsaved license
+draft. The draft stays in browser memory while navigating back to the form;
+reloading the page clears it.
+The comparison shows license fields, external references, and available
+creation metadata using the changelog diff viewer.
+
 ## Internationalisation
 
 - Supported locales and the default locale are defined in `i18n/routing.ts`.

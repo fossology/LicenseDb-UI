@@ -6,25 +6,37 @@
 import { getSession } from "next-auth/react";
 import { fetchJson } from "@/lib/api";
 
-export async function postAuthenticated(
+export async function fetchAuthenticated<T>(
   baseUrl: string,
   path: string,
-  body: object,
+  options: RequestInit = {},
 ) {
   const session = await getSession();
   if (!baseUrl || !session?.user?.id || !session.backendAccessToken?.trim()) {
     throw new Error("Request requires an authenticated session.");
   }
 
-  await fetchJson(`${baseUrl.replace(/\/+$/, "")}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${session.backendAccessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${session.backendAccessToken}`);
+  return fetchJson<T>(`${baseUrl.replace(/\/+$/, "")}/${path}`, {
+    ...options,
+    headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(10_000),
+    signal: options.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(10_000)])
+      : AbortSignal.timeout(10_000),
+  });
+}
+
+export async function postAuthenticated(
+  baseUrl: string,
+  path: string,
+  body: object,
+) {
+  await fetchAuthenticated(baseUrl, path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
 }

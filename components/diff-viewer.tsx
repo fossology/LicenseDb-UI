@@ -67,7 +67,15 @@ function DiffColumn({
   );
 }
 
-export function DiffViewer({ changes }: { changes: FieldChange[] }) {
+export function DiffViewer({
+  changes,
+  oldLabel,
+  newLabel,
+}: {
+  changes: FieldChange[];
+  oldLabel?: string;
+  newLabel?: string;
+}) {
   const t = useTranslations("DiffViewer");
 
   return (
@@ -109,15 +117,15 @@ export function DiffViewer({ changes }: { changes: FieldChange[] }) {
                 tabIndex={0}
                 className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ldb-focus"
               >
-                <div className="grid min-w-[36rem] grid-cols-2 items-start gap-4">
+                <div className="grid grid-cols-2 items-start gap-4">
                   <DiffColumn
                     lines={diff.oldLines}
-                    label={t("oldValue")}
+                    label={oldLabel ?? t("oldValue")}
                     side="old"
                   />
                   <DiffColumn
                     lines={diff.newLines}
-                    label={t("newValue")}
+                    label={newLabel ?? t("newValue")}
                     side="new"
                   />
                 </div>

@@ -13,17 +13,17 @@ export function toRiskSegments(
   risks: NonNullable<DashboardData["riskLicenseFrequency"]>,
 ) {
   const colors: Record<number, string> = {
-    0: "#a8a2a5",
-    1: "#19a8a8",
-    2: "#43954d",
-    3: "#c5a120",
-    4: "#db8a34",
-    5: "#d76078",
+    0: "var(--color-license-risk-white)",
+    1: "var(--color-license-risk-blue)",
+    2: "var(--color-license-risk-green)",
+    3: "var(--color-license-risk-yellow)",
+    4: "var(--color-license-risk-orange)",
+    5: "var(--color-license-risk-red)",
   };
   const total = risks.reduce((sum, entry) => sum + entry.count, 0);
   return risks.map((entry) => ({
     ...entry,
-    color: colors[entry.risk] ?? "#7b1a89",
+    color: colors[entry.risk] ?? "var(--color-ldb-light)",
     percentage: total ? (entry.count / total) * 100 : 0,
   }));
 }

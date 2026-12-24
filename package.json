@@ -23,6 +23,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "diff": "9.0.0",
+    "js-yaml": "^4.1.0",
     "next": "16.5.3",
     "next-auth": "4.24.15",
     "next-intl": "4.14.9",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
