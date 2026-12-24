@@ -76,11 +76,21 @@ test("navigation marks dashboard and users active only on their routes", async (
         active === href ? "page" : undefined,
       );
     }
-    for (const item of items.slice(3)) {
-      assert.equal(item.props.children[0].props["aria-disabled"], true);
-      assert.equal(item.props.children[0].props.render, undefined);
-    }
+    assert.equal(items[3].props.children[0].props["aria-disabled"], undefined);
+    assert.equal(items[4].props.children[0].props["aria-disabled"], true);
+    assert.equal(items[4].props.children[0].props.render, undefined);
   }
+});
+
+test("obligation navigation highlights its section without disabling licenses", async () => {
+  const navigation = await navigationAt("/obligations/123/edit");
+  const items = navigation.props.children.props.children;
+  assert.equal(items[2].props.children[0].props["aria-disabled"], undefined);
+  assert.equal(items[3].props.children[0].props["aria-expanded"], true);
+  assert.equal(
+    items[3].props.children[2].props.children[0].props.children.props.isActive,
+    true,
+  );
 });
 
 test("expanded license navigation highlights only the selected page", async () => {

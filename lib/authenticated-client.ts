@@ -4,21 +4,27 @@
 "use client";
 
 import { getSession } from "next-auth/react";
-import { fetchJson } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 
-export async function fetchAuthenticated<T>(
+let sessionRequest: ReturnType<typeof getSession> | undefined;
+
+export async function fetchAuthenticatedResponse(
   baseUrl: string,
   path: string,
   options: RequestInit = {},
 ) {
-  const session = await getSession();
+  sessionRequest ??= getSession().finally(() => {
+    sessionRequest = undefined;
+  });
+  const session = await sessionRequest;
   if (!baseUrl || !session?.user?.id || !session.backendAccessToken?.trim()) {
     throw new Error("Request requires an authenticated session.");
   }
 
   const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
   headers.set("Authorization", `Bearer ${session.backendAccessToken}`);
-  return fetchJson<T>(`${baseUrl.replace(/\/+$/, "")}/${path}`, {
+  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}/${path}`, {
     ...options,
     headers,
     cache: "no-store",
@@ -27,6 +33,17 @@ export async function fetchAuthenticated<T>(
       ? AbortSignal.any([options.signal, AbortSignal.timeout(10_000)])
       : AbortSignal.timeout(10_000),
   });
+  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  return response;
+}
+
+export async function fetchAuthenticated<T>(
+  baseUrl: string,
+  path: string,
+  options: RequestInit = {},
+) {
+  const response = await fetchAuthenticatedResponse(baseUrl, path, options);
+  return response.json() as Promise<T>;
 }
 
 export async function postAuthenticated(

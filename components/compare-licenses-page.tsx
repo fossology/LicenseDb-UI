@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ComparisonSelector } from "@/components/ui/comparison-selector";
 import { TwoColumnLayout } from "@/components/ui/two-column-layout";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
 import { LicenseStatus } from "@/components/license-status";
@@ -19,22 +20,12 @@ import type { License, LicensePreview } from "@/types/licenses";
 function LicenseSelector({ onSelect }: { onSelect: () => void }) {
   const t = useTranslations("CompareLicenses");
   return (
-    <section className="flex min-h-40 flex-1 flex-col items-center justify-center border border-dashed border-dashboard-border bg-license-surface px-4 py-4 text-center">
-      <LocalIcon
-        name="licenses_outline.svg"
-        size={32}
-        className="mb-2 brightness-0 opacity-60"
-      />
-      <p className="mb-2 text-base text-ldb-dark">{t("selectLicense")}</p>
-      <Button
-        type="button"
-        size="sm"
-        onClick={onSelect}
-        className="h-10 rounded-sm bg-ldb-light px-4 text-sm hover:bg-ldb-hover"
-      >
-        {t("addToCompare")}
-      </Button>
-    </section>
+    <ComparisonSelector
+      icon="licenses_outline.svg"
+      prompt={t("selectLicense")}
+      action={t("addToCompare")}
+      onSelect={onSelect}
+    />
   );
 }
 

@@ -194,6 +194,30 @@ backend denied the account's permissions. Configure and provision backend OIDC
 authentication separately, including issuer, signing keys, token audience and
 user-role mapping; a successful frontend login alone does not grant API access.
 
+The obligation pages use the current browser session and call the backend
+directly. The backend URL must be browser-reachable, and CORS must permit the
+frontend origin, Authorization and Content-Type headers, and the methods used by
+the application. The backend enforces authorization. List search and pagination
+run on the backend; the frontend does not filter a single page.
+The backend's license-preview endpoint supplies the association selector.
+Export uses the all-status obligation export endpoint. CSV exports escape
+spreadsheet formulas and include a marker for safe round-trip import. Imports
+containing IDs require confirmation because they may update existing records.
+For obligation import and export, choose JSON or CSV first. Selecting the
+chosen format again clears it. An empty JSON array contains no records to
+import; use a populated file such as the demo fixture below.
+When the backend does not permit editing an obligation's topic or text, the
+form displays those fields as read-only. Existing license associations are
+displayed and preserved during edits. The detail and edit views check for
+similar obligations using the backend and exclude the current record. The
+current backend response does not provide an SCP ID.
+
+For local UI testing only, create an obligation type, category and
+classification named `DEMO` in Obligation Settings, then import
+`examples/demo-obligations.json` through Export / Import Obligations. Importing
+creates records in the configured backend; use a disposable test backend and do
+not import the sample repeatedly. The sample is never loaded automatically.
+
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`
 in Client Components; Server Components can continue using Next.js `fetch`.

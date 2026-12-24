@@ -1,0 +1,35 @@
+[
+  {
+    "topic": "Demo - Include attribution",
+    "type": "DEMO",
+    "text": "Include the applicable attribution notice with distributed materials.",
+    "classification": "DEMO",
+    "category": "DEMO",
+    "comment": "Example record for local UI testing.",
+    "active": true,
+    "text_updatable": true,
+    "license_ids": []
+  },
+  {
+    "topic": "Demo - Provide license text",
+    "type": "DEMO",
+    "text": "Provide the relevant license text alongside distributed software.",
+    "classification": "DEMO",
+    "category": "DEMO",
+    "comment": "Example record for local UI testing.",
+    "active": true,
+    "text_updatable": true,
+    "license_ids": []
+  },
+  {
+    "topic": "Demo - Document changes",
+    "type": "DEMO",
+    "text": "Document changes made to the distributed software.",
+    "classification": "DEMO",
+    "category": "DEMO",
+    "comment": "Example record for local UI testing.",
+    "active": true,
+    "text_updatable": true,
+    "license_ids": []
+  }
+]

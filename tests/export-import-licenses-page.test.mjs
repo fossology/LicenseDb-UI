@@ -79,6 +79,24 @@ function renderPage() {
         };
       if (name === "@/components/ui/local-icon")
         return { LocalIcon: () => null };
+      if (name === "@/components/ui/transfer-format-selector")
+        return {
+          TransferFormatSelector: ({ name, value, onChange }) =>
+            createElement(
+              "div",
+              null,
+              ...["json", "csv"].map((format) => {
+                const props = {
+                  type: "radio",
+                  name,
+                  checked: value === format,
+                  onChange: () => onChange(format),
+                };
+                radios.push(props);
+                return createElement("input", { ...props, key: format });
+              }),
+            ),
+        };
       if (name === "@/components/license-api-provider")
         return { useLicenseApiUrl: () => "https://backend.example" };
       if (name === "@/lib/licenses-client")

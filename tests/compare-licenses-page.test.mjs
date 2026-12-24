@@ -100,6 +100,11 @@ function renderCompare({
         };
       if (name === "@/components/ui/local-icon")
         return { LocalIcon: () => null };
+      if (name === "@/components/ui/comparison-selector")
+        return {
+          ComparisonSelector: ({ prompt, action }) =>
+            createElement("section", null, prompt, action),
+        };
       if (name === "@/components/license-status")
         return { LicenseStatus: () => null };
       if (name === "@/components/license-api-provider")

@@ -10,6 +10,10 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/ui/two-column-layout";
+import {
+  TransferFormatSelector,
+  type TransferFormat,
+} from "@/components/ui/transfer-format-selector";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
 import {
   exportLicenses as fetchLicenseExport,
@@ -23,45 +27,12 @@ import {
   type TransferLicense,
 } from "@/lib/license-transfer";
 
-type Format = "json" | "csv";
-
-function FormatSelector({
-  name,
-  value,
-  onChange,
-}: {
-  name: string;
-  value: Format;
-  onChange: (format: Format) => void;
-}) {
-  const t = useTranslations("ExportImportLicenses");
-  return (
-    <fieldset className="grid gap-2 text-sm">
-      <legend className="mb-1">{t("chooseFormat")}</legend>
-      <div className="flex gap-4">
-        {(["json", "csv"] as const).map((format) => (
-          <label key={format} className="flex items-center gap-1.5">
-            <input
-              type="radio"
-              name={name}
-              checked={value === format}
-              onChange={() => onChange(format)}
-              className="size-4 accent-ldb-light"
-            />
-            {format.toUpperCase()}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 export function ExportImportLicensesPage() {
   const t = useTranslations("ExportImportLicenses");
   const queryClient = useQueryClient();
   const baseUrl = useLicenseApiUrl();
-  const [exportFormat, setExportFormat] = useState<Format>("json");
-  const [importFormat, setImportFormat] = useState<Format>("json");
+  const [exportFormat, setExportFormat] = useState<TransferFormat>("json");
+  const [importFormat, setImportFormat] = useState<TransferFormat>("json");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<TransferLicense[] | null>(
@@ -181,8 +152,9 @@ export function ExportImportLicensesPage() {
               <p className="text-base leading-relaxed">
                 {t("exportDescription")}
               </p>
-              <FormatSelector
+              <TransferFormatSelector
                 name="export-format"
+                legend={t("chooseFormat")}
                 value={exportFormat}
                 onChange={setExportFormat}
               />
@@ -203,8 +175,9 @@ export function ExportImportLicensesPage() {
               <p className="text-base leading-relaxed">
                 {t("importDescription")}
               </p>
-              <FormatSelector
+              <TransferFormatSelector
                 name="import-format"
+                legend={t("chooseFormat")}
                 value={importFormat}
                 onChange={setImportFormat}
               />

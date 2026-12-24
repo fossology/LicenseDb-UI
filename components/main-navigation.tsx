@@ -63,11 +63,19 @@ export function MainNavigation() {
   const form = useTranslations("LicenseForm");
   const compare = useTranslations("CompareLicenses");
   const transfer = useTranslations("ExportImportLicenses");
+  const obligationList = useTranslations("ObligationsPage");
+  const obligationForm = useTranslations("ObligationForm");
+  const obligationCompare = useTranslations("CompareObligations");
+  const obligationTransfer = useTranslations("ExportImportObligations");
+  const obligationSettings = useTranslations("ObligationSettings");
   const pathname = usePathname();
   const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
   const isLicenseRoute =
     pathname === "/licenses" || pathname.startsWith("/licenses/");
   const [licenseOpen, setLicenseOpen] = useState(isLicenseRoute);
+  const isObligationRoute =
+    pathname === "/obligations" || pathname.startsWith("/obligations/");
+  const [obligationsOpen, setObligationsOpen] = useState(isObligationRoute);
   const licenseItems = [
     { href: "/licenses", label: list("title") },
     { href: "/licenses/new", label: form("addTitle") },
@@ -79,14 +87,35 @@ export function MainNavigation() {
     : isLicenseRoute
       ? "/licenses"
       : null;
+  const obligationItems = [
+    { href: "/obligations", label: obligationList("title") },
+    { href: "/obligations/new", label: obligationForm("addTitle") },
+    { href: "/obligations/settings", label: obligationSettings("title") },
+    { href: "/obligations/compare", label: obligationCompare("title") },
+    {
+      href: "/obligations/export-import",
+      label: obligationTransfer("title"),
+    },
+  ] as const;
+  const activeObligationHref = obligationItems.some(
+    ({ href }) => href === pathname,
+  )
+    ? pathname
+    : isObligationRoute
+      ? "/obligations"
+      : null;
 
   return (
     <nav aria-label={t("navigation")}>
       <SidebarMenu className="gap-1">
         {navigationItems.map(({ key, href, icon, activeIcon, hasSubmenu }) => {
           const isLicense = key === "license";
-          const active = isLicense
-            ? isLicenseRoute && state === "collapsed" && !isMobile
+          const isObligation = key === "obligation";
+          const hasSection = isLicense || isObligation;
+          const sectionOpen = isLicense ? licenseOpen : obligationsOpen;
+          const sectionActive = isLicense ? isLicenseRoute : isObligationRoute;
+          const active = hasSection
+            ? sectionActive && state === "collapsed" && !isMobile
             : href === pathname;
           const className = active
             ? "h-10 text-ldb-text-active data-active:bg-ldb-highlight data-active:text-white"
@@ -95,16 +124,19 @@ export function MainNavigation() {
           return (
             <SidebarMenuItem key={key}>
               <SidebarMenuButton
-                aria-disabled={(!href && !isLicense) || undefined}
-                aria-expanded={isLicense ? licenseOpen : undefined}
+                aria-disabled={(!href && !hasSection) || undefined}
+                aria-expanded={hasSection ? sectionOpen : undefined}
                 onClick={
-                  isLicense
+                  hasSection
                     ? () => {
+                        const setOpen = isLicense
+                          ? setLicenseOpen
+                          : setObligationsOpen;
                         if (state === "collapsed" && !isMobile) {
                           toggleSidebar();
-                          setLicenseOpen(true);
+                          setOpen(true);
                         } else {
-                          setLicenseOpen((open) => !open);
+                          setOpen((open) => !open);
                         }
                       }
                     : undefined
@@ -132,7 +164,7 @@ export function MainNavigation() {
                 {hasSubmenu ? (
                   <LocalIcon
                     name={
-                      isLicense && licenseOpen
+                      hasSection && sectionOpen
                         ? "chevron_down_24px.svg"
                         : "chevron_right_24px.svg"
                     }
@@ -146,6 +178,28 @@ export function MainNavigation() {
                     <SidebarMenuSubItem key={subHref}>
                       <SidebarMenuSubButton
                         isActive={activeLicenseHref === subHref}
+                        render={
+                          <Link
+                            href={subHref}
+                            onClick={() => setOpenMobile(false)}
+                            aria-current={
+                              pathname === subHref ? "page" : undefined
+                            }
+                          />
+                        }
+                      >
+                        <span>{label}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              ) : null}
+              {isObligation && obligationsOpen ? (
+                <SidebarMenuSub className="border-l-0">
+                  {obligationItems.map(({ href: subHref, label }) => (
+                    <SidebarMenuSubItem key={subHref}>
+                      <SidebarMenuSubButton
+                        isActive={activeObligationHref === subHref}
                         render={
                           <Link
                             href={subHref}
