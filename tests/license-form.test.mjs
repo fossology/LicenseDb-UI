@@ -30,6 +30,7 @@ async function renderForm({
   configError = false,
   saveError = null,
   clipboardWrite = async () => {},
+  draft,
 } = {}) {
   const source = await readFile(
     new URL("../components/license-form.tsx", import.meta.url),
@@ -41,7 +42,18 @@ async function renderForm({
       jsx: ts.JsxEmit.ReactJSX,
     },
   });
+  const similarSource = await readFile(
+    new URL("../components/similar-licenses.tsx", import.meta.url),
+    "utf8",
+  );
+  const similarOutput = ts.transpileModule(similarSource, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
   const exports = {};
+  const similarExports = {};
   const queries = [];
   const saved = [];
   const submitted = [];
@@ -50,6 +62,10 @@ async function renderForm({
   let submitForm;
   let textarea;
   let copyButton;
+  let compareButton;
+  let pickerProps;
+  let draftSaved;
+  let destination;
   class TextArea {
     constructor(value) {
       this.value = value;
@@ -87,13 +103,18 @@ async function renderForm({
     if (type === "form") submitForm = props;
     if (type === "textarea" && props.name === "text") textarea = props;
     if (props["aria-label"] === "copyLicenseId") copyButton = props;
+    if (type === "button" && props.className?.includes("border-license-risk"))
+      compareButton = props;
+    if (type === require("@base-ui/react/combobox").Combobox.Root)
+      pickerProps = props;
     return create(type, props, key);
   }
-  runInNewContext(outputText, {
-    exports,
+  const sandbox = {
+    exports: similarExports,
     HTMLTextAreaElement: TextArea,
     navigator: { clipboard: { writeText: clipboardWrite } },
     FormData: FakeFormData,
+    URLSearchParams,
     require(name) {
       if (name === "react/jsx-runtime")
         return {
@@ -103,10 +124,13 @@ async function renderForm({
         };
       if (name === "react")
         return {
-          useState: (value) => [
-            typeof value === "string" ? text : value,
-            (next) => stateUpdates.push(next),
-          ],
+          useState: (value) => {
+            const initial = typeof value === "function" ? value() : value;
+            return [
+              typeof initial === "string" && !draft ? text : initial,
+              (next) => stateUpdates.push(next),
+            ];
+          },
           useEffect: () => {},
         };
       if (name === "next-intl") return { useTranslations: () => (key) => key };
@@ -144,7 +168,14 @@ async function renderForm({
               mutate: (form) => submitted.push(form),
             };
           },
-          useQueryClient: () => ({}),
+          useQueryClient: () => ({
+            getQueryData: () => draft,
+            setQueryDefaults: () => {},
+            setQueryData: (key, value) => {
+              draftSaved = { key: Array.from(key), ...value };
+            },
+            removeQueries: () => {},
+          }),
         };
       if (name === "@/hooks/use-debounced-value")
         return { useDebouncedValue: (value) => value };
@@ -156,6 +187,9 @@ async function renderForm({
         return { LocalIcon: () => null };
       if (name === "@/components/license-api-provider")
         return { useLicenseApiUrl: () => "https://backend.example" };
+      if (name === "@/components/license-loading")
+        return { LicenseLoading: () => null };
+      if (name === "@/components/similar-licenses") return similarExports;
       if (name === "@/lib/licenses-client")
         return { saveLicense: async (...args) => saved.push(args) };
       if (name === "@/lib/external-ref-config")
@@ -164,11 +198,14 @@ async function renderForm({
       if (name === "@/i18n/navigation")
         return {
           Link: ({ children }) => createElement("a", null, children),
-          useRouter: () => ({}),
+          useRouter: () => ({ push: (url) => (destination = url) }),
         };
       return require(name);
     },
-  });
+  };
+  runInNewContext(similarOutput, sandbox);
+  sandbox.exports = exports;
+  runInNewContext(outputText, sandbox);
 
   return {
     html: renderToStaticMarkup(createElement(exports.LicenseForm, { id })),
@@ -180,6 +217,14 @@ async function renderForm({
     textarea,
     TextArea,
     copyButton,
+    compareButton,
+    pickerProps,
+    get draftSaved() {
+      return draftSaved;
+    },
+    get destination() {
+      return destination;
+    },
     stateUpdates,
   };
 }
@@ -323,7 +368,7 @@ test("saving retains inactive obligation IDs and submits configured fields", asy
   });
   assert.match(form.html, /Suffix/);
   assert.match(form.html, /Notice/);
-  assert.match(form.html, /<option value="active" selected="">/);
+  assert.match(form.html, /name="obligations" value="active"/);
   await form.mutation.mutationFn({
     text: "text",
     risk: "2",
@@ -469,6 +514,156 @@ test("similarity section displays matches, empty results and errors", async () =
   const failure = await renderForm({ text, similarity: { isError: true } });
   assert.match(failure.html, /similarityError/);
   assert.doesNotMatch(failure.html, /noSimilarLicenses/);
+});
+
+test("similarity results exclude the current license and retain the strongest matches", async () => {
+  const form = await renderForm({
+    id: "current",
+    license: { id: "current", text: "", externalRef: {}, obligationIds: [] },
+    text: "a".repeat(80),
+    similarity: {
+      isSuccess: true,
+      data: [
+        { id: "current", shortname: "Self", similarity: 1 },
+        { id: "low", shortname: "Below threshold", similarity: 0.6 },
+        { id: "third", shortname: "Third", similarity: 0.72 },
+        { id: "best", shortname: "Best", similarity: 0.95 },
+        { id: "second", shortname: "Second", similarity: 0.8 },
+      ],
+    },
+  });
+  assert.match(form.html, /Best \(best\)/);
+  assert.match(form.html, /Second \(second\)/);
+  assert.doesNotMatch(
+    form.html,
+    /Self \(current\)|Below threshold|Third \(third\)/,
+  );
+  assert.ok(
+    form.html.indexOf("Best (best)") < form.html.indexOf("Second (second)"),
+  );
+});
+
+test("similarity comparison preserves the unsaved form and uses only IDs in the URL", async () => {
+  const text = "draft license text ".repeat(5);
+  const form = await renderForm({
+    text,
+    similarity: {
+      isSuccess: true,
+      data: [{ id: "match/1", shortname: "Match", similarity: 0.9 }],
+    },
+  });
+  form.compareButton.onClick({
+    currentTarget: {
+      form: { shortname: "Draft name", text, risk: "2", active: "on" },
+    },
+  });
+  assert.deepEqual(form.draftSaved.key, ["license-form-draft", "new"]);
+  assert.equal(form.draftSaved.values.get("text"), text);
+  assert.equal(form.draftSaved.values.get("shortname"), "Draft name");
+  assert.match(form.destination, /draft=new/);
+  assert.match(form.destination, /second=match%2F1/);
+  assert.doesNotMatch(form.destination, /draft\+license\+text/);
+
+  const restored = await renderForm({
+    draft: form.draftSaved,
+  });
+  assert.match(restored.html, /name="shortname"[^>]*value="Draft name"/);
+  assert.match(restored.html, /name="text"[^>]*>draft license text/);
+});
+
+test("editing restores draft controls and obligation selections after comparison", async () => {
+  const text = "changed text ".repeat(8);
+  const license = {
+    id: "original-id",
+    text: "saved text",
+    obligationIds: ["visible", "inactive"],
+    externalRef: { suffix: "old", unconfigured: "keep" },
+    createdBy: "Author",
+    addDate: "2026-01-01",
+  };
+  const fields = [
+    { name: "suffix", label: "Suffix", type: "string", componentType: "input" },
+  ];
+  const obligations = [{ id: "visible", type: "NOTICE", topic: "Notice" }];
+  const form = await renderForm({
+    id: license.id,
+    license,
+    text,
+    fields,
+    obligations,
+    similarity: {
+      isSuccess: true,
+      data: [{ id: "match-id", shortname: "Match", similarity: 0.9 }],
+    },
+  });
+  form.compareButton.onClick({
+    currentTarget: {
+      form: {
+        shortname: "Edited",
+        text,
+        notes: "Unsaved note",
+        risk: "3",
+        "external_ref.suffix": "changed",
+      },
+    },
+  });
+  assert.deepEqual(Array.from(form.draftSaved.obligationIds), [
+    "visible",
+    "inactive",
+  ]);
+  assert.deepEqual(
+    { ...form.draftSaved.externalRef },
+    { suffix: "old", unconfigured: "keep" },
+  );
+  assert.equal(form.draftSaved.externalFields[0].name, "suffix");
+  assert.equal(form.draftSaved.createdBy, "Author");
+  assert.equal(form.draftSaved.addDate, "2026-01-01");
+  assert.match(form.destination, /draft=original-id/);
+  const restored = await renderForm({
+    id: license.id,
+    license,
+    fields,
+    obligations,
+    draft: form.draftSaved,
+  });
+  assert.match(restored.html, /name="notes"[^>]*value="Unsaved note"/);
+  assert.match(restored.html, /name="external_ref.suffix"[^>]*value="changed"/);
+  assert.match(restored.html, /name="obligations" value="visible"/);
+  assert.match(restored.html, /<option value="3" selected="">/);
+
+  const configFailure = await renderForm({
+    text,
+    configError: true,
+    similarity: {
+      isSuccess: true,
+      data: [{ id: "match-id", shortname: "Match", similarity: 0.9 }],
+    },
+  });
+  assert.equal(configFailure.compareButton.disabled, true);
+});
+
+test("obligation dropdown preserves unavailable IDs while changing visible selections", async () => {
+  const active = { id: "active", type: "NOTICE", topic: "Attribution" };
+  const next = { id: "next", type: "DISCLOSE", topic: "Source code" };
+  const form = await renderForm({
+    id: "1",
+    license: { id: "1", text: "", obligationIds: ["active", "inactive"] },
+    obligations: [active, next],
+  });
+  assert.equal(form.pickerProps.multiple, true);
+  assert.equal(
+    form.pickerProps.itemToStringLabel(next),
+    "DISCLOSE: Source code (next)",
+  );
+  form.pickerProps.onValueChange([next]);
+  assert.deepEqual(Array.from(form.stateUpdates.at(-1)), ["next", "inactive"]);
+
+  let cancelled = false;
+  form.pickerProps.onOpenChange(false, {
+    reason: "item-press",
+    cancel: () => (cancelled = true),
+  });
+  assert.equal(cancelled, true);
 });
 
 test("license badge colors meet normal-text contrast requirements", async () => {

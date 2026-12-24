@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -12,9 +12,14 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/ui/two-column-layout";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
-import { LicenseStatus } from "@/components/license-status";
+import { DiffViewer, type FieldChange } from "@/components/diff-viewer";
 import { getLicense, getLicensePreviews } from "@/lib/licenses-client";
-import type { License, LicensePreview } from "@/types/licenses";
+import { getLicenseExternalFields } from "@/lib/external-ref-config";
+import type {
+  License,
+  LicenseFormDraft,
+  LicensePreview,
+} from "@/types/licenses";
 
 function LicenseSelector({ onSelect }: { onSelect: () => void }) {
   const t = useTranslations("CompareLicenses");
@@ -192,84 +197,53 @@ function LicensePicker({
   );
 }
 
-function DetailField({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number | null | undefined;
-}) {
-  return (
-    <div className="grid gap-1">
-      <dt className="text-sm text-dashboard-input-text">{label}</dt>
-      <dd className="text-base text-dashboard-ink">
-        {value === null || value === undefined || value === "" ? "-" : value}
-      </dd>
-    </div>
-  );
-}
-
-function LicenseDetailSheet({ license }: { license: License }) {
-  const t = useTranslations("CompareLicenses");
-  const types = license.textUpdatable ? [t("textUpdatable")] : [];
-
-  return (
-    <article className="min-w-0 py-1">
-      <h2 className="mb-3 text-lg font-semibold text-dashboard-heading">
-        {license.shortName || license.fullName || license.spdxId}
-      </h2>
-      <dl className="grid gap-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <DetailField label={t("shortName")} value={license.shortName} />
-          <DetailField label={t("spdxExpression")} value={license.spdxId} />
-        </div>
-        <DetailField label={t("fullName")} value={license.fullName} />
-        <DetailField label={t("url")} value={license.url} />
-        <div className="grid gap-1">
-          <dt className="text-sm text-dashboard-input-text">
-            {t("licenseStatus")}
-          </dt>
-          <dd className="flex min-h-3 flex-wrap gap-1">
-            <LicenseStatus license={license} />
-          </dd>
-        </div>
-        <DetailField label={t("risk")} value={license.risk} />
-        <DetailField
-          label={t("obligations")}
-          value={license.obligationIds?.join(", ") || t("notAvailable")}
-        />
-        <div className="grid gap-1">
-          <dt className="text-sm text-dashboard-input-text">
-            {t("licenseTypes")}
-          </dt>
-          <dd className="flex min-h-3 flex-wrap gap-1">
-            {types.length ? (
-              types.map((type) => (
-                <span
-                  key={type}
-                  className="rounded-sm bg-dashboard-border px-1 py-0.5 text-sm text-ldb-dark"
-                >
-                  {type}
-                </span>
-              ))
-            ) : (
-              <span className="text-base">{t("notAvailable")}</span>
-            )}
-          </dd>
-        </div>
-      </dl>
-    </article>
-  );
-}
-
 export function CompareLicensesPage() {
   const t = useTranslations("CompareLicenses");
+  const details = useTranslations("LicenseDetails");
+  const list = useTranslations("LicensesPage");
   const baseUrl = useLicenseApiUrl();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const [openSlot, setOpenSlot] = useState<1 | 2 | null>(null);
   const [selectedFirstId, setFirstId] = useState<string | null>(null);
-  const [secondId, setSecondId] = useState<string | null>(null);
-  const firstId = selectedFirstId ?? searchParams.get("first");
+  const [selectedSecondId, setSecondId] = useState<string | null>(null);
+  const draftId = searchParams.get("draft");
+  const draft = draftId
+    ? queryClient.getQueryData<LicenseFormDraft>([
+        "license-form-draft",
+        draftId,
+      ])
+    : undefined;
+  const showDraft = Boolean(draftId && !selectedFirstId);
+  const firstId = showDraft
+    ? null
+    : (selectedFirstId ?? searchParams.get("first"));
+  const secondId = selectedSecondId ?? searchParams.get("second");
+  const values =
+    draft?.externalFields && draft.externalRef ? draft.values : undefined;
+  const risk = values?.get("risk");
+  const draftLicense: License | undefined =
+    values && draft
+      ? {
+          id: draftId === "new" ? "" : (draftId ?? ""),
+          shortName: String(values.get("shortname") ?? ""),
+          spdxId: String(values.get("spdx_id") ?? ""),
+          fullName: String(values.get("fullname") ?? ""),
+          text: String(values.get("text") ?? ""),
+          url: String(values.get("url") ?? ""),
+          notes: String(values.get("notes") ?? ""),
+          source: String(values.get("source") ?? ""),
+          risk: risk ? Number(risk) : null,
+          copyleft: values.has("copyleft"),
+          osiApproved: values.has("OSIapproved"),
+          active: values.has("active"),
+          textUpdatable: values.has("text_updatable"),
+          obligationIds: draft.obligationIds,
+          externalRef: draft.externalRef,
+          createdBy: draft.createdBy,
+          addDate: draft.addDate,
+        }
+      : undefined;
   const previewQuery = useQuery({
     queryKey: ["licenses", "preview"],
     queryFn: () => getLicensePreviews(baseUrl),
@@ -284,8 +258,146 @@ export function CompareLicensesPage() {
     queryFn: () => getLicense(baseUrl, secondId!),
     enabled: Boolean(secondId),
   });
-  const firstDetail = firstDetailQuery.data;
+  const firstDetail = showDraft ? draftLicense : firstDetailQuery.data;
   const secondDetail = secondDetailQuery.data;
+  const externalFieldsQuery = useQuery({
+    queryKey: ["external-ref", "license"],
+    queryFn: getLicenseExternalFields,
+    enabled: Boolean(firstDetail && secondDetail),
+  });
+  const bool = (value: boolean) => list(value ? "yes" : "no");
+  const externalValue = (
+    value: string | number | boolean | null | undefined,
+  ) =>
+    value === undefined
+      ? t("notAvailable")
+      : typeof value === "string"
+        ? `"${value}"`
+        : typeof value === "boolean"
+          ? bool(value)
+          : value;
+  const fields: FieldChange[] =
+    firstDetail && secondDetail
+      ? [
+          {
+            fieldName: t("shortName"),
+            fieldValueOld: firstDetail.shortName,
+            fieldValueNew: secondDetail.shortName,
+          },
+          {
+            fieldName: t("spdxExpression"),
+            fieldValueOld: firstDetail.spdxId,
+            fieldValueNew: secondDetail.spdxId,
+          },
+          {
+            fieldName: t("fullName"),
+            fieldValueOld: firstDetail.fullName,
+            fieldValueNew: secondDetail.fullName,
+          },
+          {
+            fieldName: t("url"),
+            fieldValueOld: firstDetail.url,
+            fieldValueNew: secondDetail.url,
+          },
+          {
+            fieldName: t("text"),
+            fieldValueOld: firstDetail.text,
+            fieldValueNew: secondDetail.text,
+          },
+          {
+            fieldName: details("active"),
+            fieldValueOld: bool(firstDetail.active),
+            fieldValueNew: bool(secondDetail.active),
+          },
+          {
+            fieldName: details("copyleft"),
+            fieldValueOld: bool(firstDetail.copyleft),
+            fieldValueNew: bool(secondDetail.copyleft),
+          },
+          {
+            fieldName: details("osiApproved"),
+            fieldValueOld: bool(firstDetail.osiApproved),
+            fieldValueNew: bool(secondDetail.osiApproved),
+          },
+          {
+            fieldName: t("risk"),
+            fieldValueOld: firstDetail.risk ?? t("notAvailable"),
+            fieldValueNew: secondDetail.risk ?? t("notAvailable"),
+          },
+          {
+            fieldName: t("obligations"),
+            fieldValueOld: [...firstDetail.obligationIds].sort().join("\n"),
+            fieldValueNew: [...secondDetail.obligationIds].sort().join("\n"),
+          },
+          {
+            fieldName: t("textUpdatable"),
+            fieldValueOld: bool(firstDetail.textUpdatable),
+            fieldValueNew: bool(secondDetail.textUpdatable),
+          },
+          {
+            fieldName: details("notes"),
+            fieldValueOld: firstDetail.notes,
+            fieldValueNew: secondDetail.notes,
+          },
+          {
+            fieldName: details("source"),
+            fieldValueOld: firstDetail.source,
+            fieldValueNew: secondDetail.source,
+          },
+          {
+            fieldName: t("createdBy"),
+            fieldValueOld: firstDetail.createdBy ?? t("notAvailable"),
+            fieldValueNew: secondDetail.createdBy ?? t("notAvailable"),
+          },
+          {
+            fieldName: t("addDate"),
+            fieldValueOld: firstDetail.addDate ?? t("notAvailable"),
+            fieldValueNew: secondDetail.addDate ?? t("notAvailable"),
+          },
+        ]
+      : [];
+  if (firstDetail && secondDetail) {
+    const configuredFields =
+      externalFieldsQuery.data ?? draft?.externalFields ?? [];
+    const keys = new Set([
+      ...configuredFields.map((field) => field.name),
+      ...Object.keys(firstDetail.externalRef),
+      ...Object.keys(secondDetail.externalRef),
+      ...(showDraft
+        ? (draft?.externalFields.map((field) => field.name) ?? [])
+        : []),
+    ]);
+    for (const key of Array.from(keys).sort()) {
+      const field = configuredFields.find((item) => item.name === key);
+      const draftField = showDraft
+        ? draft?.externalFields.find((item) => item.name === key)
+        : undefined;
+      let firstValue = firstDetail.externalRef[key];
+      if (draftField && values) {
+        const name = `external_ref.${key}`;
+        if (draftField.type === "boolean") firstValue = values.has(name);
+        else {
+          const input = String(values.get(name) ?? "");
+          const number = Number(input);
+          firstValue =
+            draftField.type === "int" &&
+            input.trim() &&
+            Number.isSafeInteger(number)
+              ? number
+              : input;
+        }
+      }
+      const secondValue = secondDetail.externalRef[key];
+      fields.push({
+        fieldName: t("externalReferenceField", { field: field?.label ?? key }),
+        fieldValueOld: externalValue(firstValue),
+        fieldValueNew: externalValue(secondValue),
+      });
+    }
+  }
+  const hasDifferences = fields.some(
+    (field) => field.fieldValueOld !== field.fieldValueNew,
+  );
 
   function chooseLicense(id: string) {
     if (openSlot === 1) setFirstId(id);
@@ -305,7 +417,24 @@ export function CompareLicensesPage() {
           first={
             firstDetail ? (
               <div>
-                <LicenseDetailSheet license={firstDetail} />
+                <p className="text-sm font-medium text-dashboard-input-text">
+                  {t("firstLicense")}
+                </p>
+                {showDraft ? (
+                  <p className="text-sm font-medium text-dashboard-input-text">
+                    {t("unsavedDraft")}
+                  </p>
+                ) : null}
+                <h2 className="mb-3 text-lg font-semibold text-dashboard-heading">
+                  {firstDetail.shortName ||
+                    firstDetail.fullName ||
+                    firstDetail.spdxId}
+                </h2>
+                {firstDetail.id ? (
+                  <p className="mb-3 break-all text-sm text-dashboard-input-text">
+                    {details("licenseId", { id: firstDetail.id })}
+                  </p>
+                ) : null}
                 <Button
                   type="button"
                   variant="outline"
@@ -322,7 +451,17 @@ export function CompareLicensesPage() {
           second={
             secondDetail ? (
               <div>
-                <LicenseDetailSheet license={secondDetail} />
+                <p className="text-sm font-medium text-dashboard-input-text">
+                  {t("secondLicense")}
+                </p>
+                <h2 className="mb-3 text-lg font-semibold text-dashboard-heading">
+                  {secondDetail.shortName ||
+                    secondDetail.fullName ||
+                    secondDetail.spdxId}
+                </h2>
+                <p className="mb-3 break-all text-sm text-dashboard-input-text">
+                  {details("licenseId", { id: secondDetail.id })}
+                </p>
                 <Button
                   type="button"
                   variant="outline"
@@ -337,8 +476,45 @@ export function CompareLicensesPage() {
             )
           }
         />
+        {firstDetail && secondDetail ? (
+          <section className="mt-6" aria-labelledby="license-differences-title">
+            <h2
+              id="license-differences-title"
+              className="text-lg font-semibold text-dashboard-heading"
+            >
+              {t("differences")}
+            </h2>
+            {externalFieldsQuery.isLoading ? (
+              <p className="mt-2 text-sm text-dashboard-input-text">
+                {t("externalFieldsLoading")}
+              </p>
+            ) : null}
+            {externalFieldsQuery.isError ? (
+              <p role="alert" className="mt-2 text-sm text-license-error">
+                {details("externalFieldsError")}
+              </p>
+            ) : null}
+            {!hasDifferences &&
+            !externalFieldsQuery.isLoading &&
+            !externalFieldsQuery.isError ? (
+              <p className="mt-3 text-sm text-dashboard-input-text">
+                {t("noDifferences")}
+              </p>
+            ) : null}
+            <DiffViewer
+              changes={fields}
+              oldLabel={t("firstLicense")}
+              newLabel={t("secondLicense")}
+            />
+          </section>
+        ) : null}
         {firstDetailQuery.isError || secondDetailQuery.isError ? (
           <p className="mt-3 text-sm text-license-error">{t("unavailable")}</p>
+        ) : null}
+        {showDraft && !draftLicense ? (
+          <p role="alert" className="mt-3 text-sm text-license-error">
+            {t("draftUnavailable")}
+          </p>
         ) : null}
       </main>
       {openSlot ? (

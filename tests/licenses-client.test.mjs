@@ -198,8 +198,8 @@ test("imports require overwrite consent and forward a backend multipart file", a
   const input = [
     {
       id: "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
-      shortname: "MIT",
-      text: "text",
+      notes: "Updated notes",
+      active: false,
     },
   ];
   await assert.rejects(importLicenses(baseUrl, input, false), /overwrite/);

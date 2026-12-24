@@ -5,17 +5,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Combobox } from "@base-ui/react/combobox";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { LicenseLoading } from "@/components/license-loading";
+import { SimilarLicenses } from "@/components/similar-licenses";
 import {
   getLicense,
   getObligationPreviews,
-  getSimilarLicenses,
   saveLicense,
 } from "@/lib/licenses-client";
 import {
@@ -25,97 +26,14 @@ import {
 import { ApiError } from "@/lib/api";
 import type {
   License,
+  LicenseFormDraft,
   ObligationPreview,
-  SimilarLicense,
 } from "@/types/licenses";
 
 class InvalidExternalIntegerError extends Error {
   constructor(readonly fieldLabel: string) {
     super("Invalid external reference integer.");
   }
-}
-
-function SimilarLicenses({
-  matches,
-  status,
-  hasError,
-}: {
-  matches: { license: SimilarLicense; score: number }[];
-  status: string | null;
-  hasError: boolean;
-}) {
-  const t = useTranslations("LicenseForm");
-  return (
-    <aside className="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm text-license-ink-green">
-      <span className="font-semibold text-ldb-dark">
-        {t("similarLicenses")}
-      </span>
-      {matches.map(({ license, score }) => {
-        const displayName = license.shortname
-          ? `${license.shortname} (${license.id})`
-          : license.id;
-        return (
-          <div
-            key={license.id}
-            className={`grid min-w-0 grid-cols-1 gap-1 rounded-sm border px-2 py-1.5 ${score >= 85 ? "border-license-risk-green bg-license-success-soft" : "border-license-risk-orange bg-license-warning-soft"}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate font-medium" title={displayName}>
-                  {displayName}
-                </p>
-              </div>
-              <span className="relative grid size-12 shrink-0 place-items-center text-xs text-dashboard-ink">
-                <svg
-                  viewBox="0 0 36 36"
-                  className="absolute inset-0 size-full -rotate-90"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15.9155"
-                    fill="none"
-                    stroke="var(--color-dashboard-border)"
-                    strokeWidth="5"
-                  />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15.9155"
-                    fill="none"
-                    stroke={
-                      score >= 85
-                        ? "var(--color-license-risk-green)"
-                        : "var(--color-license-risk-orange)"
-                    }
-                    strokeWidth="5"
-                    strokeDasharray={`${score} ${100 - score}`}
-                  />
-                </svg>
-                <span>{score}%</span>
-              </span>
-            </div>
-            <span
-              className={`w-fit rounded-sm px-1 py-0.5 text-sm font-semibold ${score >= 85 ? "bg-license-risk-green text-white" : "bg-license-risk-yellow text-license-ink-warning"}`}
-            >
-              {score >= 85 ? t("strongMatch") : t("partialMatch")}
-            </span>
-          </div>
-        );
-      })}
-      {status ? (
-        <p
-          role="status"
-          className={
-            hasError ? "text-license-error" : "text-dashboard-input-text"
-          }
-        >
-          {status}
-        </p>
-      ) : null}
-    </aside>
-  );
 }
 
 function LicenseFields({
@@ -125,6 +43,9 @@ function LicenseFields({
   obligationsLoading,
   obligationsError,
   externalFields,
+  draft,
+  onCompare,
+  comparisonDisabled,
 }: {
   license?: License;
   disabled: boolean;
@@ -132,13 +53,26 @@ function LicenseFields({
   obligationsLoading: boolean;
   obligationsError: boolean;
   externalFields: ExternalRefField[];
+  draft?: LicenseFormDraft;
+  comparisonDisabled: boolean;
+  onCompare: (
+    form: HTMLFormElement,
+    id: string,
+    obligationIds: string[],
+    externalFields: ExternalRefField[],
+  ) => void;
 }) {
   const t = useTranslations("LicenseForm");
-  const baseUrl = useLicenseApiUrl();
-  const [licenseText, setLicenseText] = useState(license?.text ?? "");
-  const [selectedObligations, setSelectedObligations] = useState(
-    license?.obligationIds ?? [],
+  const [licenseText, setLicenseText] = useState(
+    draft ? String(draft.values.get("text") ?? "") : (license?.text ?? ""),
   );
+  const [selectedObligations, setSelectedObligations] = useState(
+    draft?.obligationIds ?? license?.obligationIds ?? [],
+  );
+  const draftValue = (name: string, fallback: string) =>
+    draft ? String(draft.values.get(name) ?? "") : fallback;
+  const draftChecked = (name: string, fallback: boolean) =>
+    draft ? draft.values.has(name) : fallback;
   const [copyStatus, setCopyStatus] = useState<"copied" | "error" | null>(null);
   async function copyLicenseId(id: string) {
     try {
@@ -148,35 +82,6 @@ function LicenseFields({
       setCopyStatus("error");
     }
   }
-  const searchText = useDebouncedValue(licenseText, 500);
-  const similarityQuery = useQuery({
-    queryKey: ["license-similarity", searchText],
-    queryFn: ({ signal }) => getSimilarLicenses(baseUrl, searchText, signal),
-    enabled: searchText === licenseText && searchText.trim().length >= 80,
-  });
-  const similarLicenses =
-    (searchText === licenseText ? similarityQuery.data : [])
-      ?.map((candidate) => ({
-        license: candidate,
-        score: Math.round(candidate.similarity * 100),
-      }))
-      .filter(
-        ({ license: candidate, score }) =>
-          candidate.id !== license?.id && score >= 70,
-      )
-      .sort((first, second) => second.score - first.score)
-      .slice(0, 2) ?? [];
-  const hasEnoughText = licenseText.trim().length >= 80;
-  const similarityError = searchText === licenseText && similarityQuery.isError;
-  const similarityStatus = !hasEnoughText
-    ? t("similarityPrompt", { min: 80 })
-    : searchText !== licenseText || similarityQuery.isFetching
-      ? t("similarityChecking")
-      : similarityError
-        ? t("similarityError")
-        : similarityQuery.isSuccess && !similarLicenses.length
-          ? t("noSimilarLicenses")
-          : null;
   const controlClassName =
     "w-full min-w-0 rounded border border-dashboard-input-border bg-white px-3 text-sm font-normal text-dashboard-ink outline-none placeholder:text-dashboard-input-text focus:border-ldb-focus focus:ring-2 focus:ring-ldb-focus/15 disabled:bg-dashboard-border";
   const inputClassName = `h-10 ${controlClassName}`;
@@ -187,6 +92,11 @@ function LicenseFields({
       *
     </span>
   );
+  const selectedVisibleObligations = obligations.filter((obligation) =>
+    selectedObligations.includes(obligation.id),
+  );
+  const obligationsDisabled =
+    disabled || obligationsLoading || obligationsError;
 
   return (
     <div className="grid min-w-0 gap-x-3 gap-y-4 md:grid-cols-(--license-form-columns)">
@@ -240,7 +150,7 @@ function LicenseFields({
             required
             name="shortname"
             placeholder={t("shortNamePlaceholder")}
-            defaultValue={license?.shortName}
+            defaultValue={draftValue("shortname", license?.shortName ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -254,7 +164,7 @@ function LicenseFields({
             required
             name="spdx_id"
             placeholder={t("spdxIdPlaceholder")}
-            defaultValue={license?.spdxId}
+            defaultValue={draftValue("spdx_id", license?.spdxId ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -268,7 +178,7 @@ function LicenseFields({
             required
             name="fullname"
             placeholder={t("fullNamePlaceholder")}
-            defaultValue={license?.fullName}
+            defaultValue={draftValue("fullname", license?.fullName ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -279,7 +189,7 @@ function LicenseFields({
             name="url"
             type="url"
             placeholder={t("urlPlaceholder")}
-            defaultValue={license?.url}
+            defaultValue={draftValue("url", license?.url ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -288,8 +198,9 @@ function LicenseFields({
           {t("notes")}
           <input
             name="notes"
+            type="text"
             placeholder={t("notesPlaceholder")}
-            defaultValue={license?.notes}
+            defaultValue={draftValue("notes", license?.notes ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -298,7 +209,7 @@ function LicenseFields({
           {t("source")}
           <input
             name="source"
-            defaultValue={license?.source}
+            defaultValue={draftValue("source", license?.source ?? "")}
             disabled={disabled}
             className={inputClassName}
           />
@@ -310,7 +221,7 @@ function LicenseFields({
               <input
                 type="checkbox"
                 name="active"
-                defaultChecked={license?.active ?? true}
+                defaultChecked={draftChecked("active", license?.active ?? true)}
                 disabled={disabled}
                 className="size-4 accent-ldb-light"
               />
@@ -320,7 +231,10 @@ function LicenseFields({
               <input
                 type="checkbox"
                 name="copyleft"
-                defaultChecked={license?.copyleft}
+                defaultChecked={draftChecked(
+                  "copyleft",
+                  license?.copyleft ?? false,
+                )}
                 disabled={disabled}
                 className="size-4 accent-ldb-light"
               />
@@ -330,7 +244,10 @@ function LicenseFields({
               <input
                 type="checkbox"
                 name="OSIapproved"
-                defaultChecked={license?.osiApproved}
+                defaultChecked={draftChecked(
+                  "OSIapproved",
+                  license?.osiApproved ?? false,
+                )}
                 disabled={disabled}
                 className="size-4 accent-ldb-light"
               />
@@ -340,7 +257,10 @@ function LicenseFields({
               <input
                 type="checkbox"
                 name="text_updatable"
-                defaultChecked={license?.textUpdatable}
+                defaultChecked={draftChecked(
+                  "text_updatable",
+                  license?.textUpdatable ?? false,
+                )}
                 disabled={disabled}
                 className="size-4 accent-ldb-light"
               />
@@ -356,7 +276,7 @@ function LicenseFields({
           <select
             required
             name="risk"
-            defaultValue={license?.risk ?? ""}
+            defaultValue={draftValue("risk", String(license?.risk ?? ""))}
             disabled={disabled}
             className={`${inputClassName} appearance-auto`}
           >
@@ -371,39 +291,122 @@ function LicenseFields({
             <option value="5">5</option>
           </select>
         </label>
-        <label className={`${labelClassName} md:col-span-2`}>
-          {t("obligations")}
-          <select
+        <div className={`${labelClassName} md:col-span-2`}>
+          <label htmlFor="license-obligations">{t("obligations")}</label>
+          <Combobox.Root
             multiple
-            name="obligations"
-            disabled={disabled || obligationsLoading || obligationsError}
-            value={selectedObligations}
-            onChange={(event) =>
-              setSelectedObligations(
-                Array.from(
-                  event.currentTarget.selectedOptions,
-                  (option) => option.value,
-                ),
-              )
+            disabled={obligationsDisabled}
+            items={obligations}
+            value={selectedVisibleObligations}
+            itemToStringLabel={(item: ObligationPreview) =>
+              `${item.type}: ${item.topic} (${item.id})`
             }
-            className={`h-24 ${controlClassName} appearance-auto`}
+            isItemEqualToValue={(item, value) => item.id === value.id}
+            onValueChange={(selected) =>
+              setSelectedObligations([
+                ...selected.map((item) => item.id),
+                ...selectedObligations.filter(
+                  (id) => !obligations.some((item) => item.id === id),
+                ),
+              ])
+            }
+            onOpenChange={(open, details) => {
+              if (!open && details.reason === "item-press") details.cancel();
+            }}
           >
-            {obligations.map((obligation) => (
-              <option key={obligation.id} value={obligation.id}>
-                {obligation.type}: {obligation.topic} ({obligation.id})
-              </option>
-            ))}
-          </select>
-          <span className="text-dashboard-input-text">
-            {t("obligationsHelp")}
-          </span>
+            <Combobox.InputGroup className="flex min-h-10 min-w-0 items-center gap-1 rounded border border-dashboard-input-border bg-white px-2 py-1 focus-within:border-ldb-focus focus-within:ring-2 focus-within:ring-ldb-focus/15">
+              <Combobox.Value>
+                {(selected: ObligationPreview[]) => (
+                  <Combobox.Chips
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+                    aria-label={
+                      selected.length ? t("selectedObligations") : undefined
+                    }
+                  >
+                    {selected.map((obligation) => {
+                      const label = `${obligation.type}: ${obligation.topic} (${obligation.id})`;
+                      return (
+                        <Combobox.Chip
+                          key={obligation.id}
+                          aria-label={label}
+                          aria-description={t("obligationRemoveHelp")}
+                          className="flex max-w-full items-center gap-1 rounded-sm bg-dashboard-border px-2 py-1 text-sm text-dashboard-ink"
+                        >
+                          <span className="truncate">{label}</span>
+                          <Combobox.ChipRemove
+                            aria-label={t("removeObligation", { label })}
+                            className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ldb-focus"
+                          >
+                            <LocalIcon name="close_24px.svg" />
+                          </Combobox.ChipRemove>
+                        </Combobox.Chip>
+                      );
+                    })}
+                    <Combobox.Input
+                      id="license-obligations"
+                      placeholder={t("searchObligations")}
+                      aria-description={
+                        selected.length
+                          ? t("obligationSelectionHelp", {
+                              count: selected.length,
+                            })
+                          : undefined
+                      }
+                      className="h-7 min-w-24 flex-1 bg-transparent text-sm outline-none placeholder:text-dashboard-input-text"
+                    />
+                  </Combobox.Chips>
+                )}
+              </Combobox.Value>
+              <Combobox.Trigger
+                aria-label={t("openObligations")}
+                className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ldb-focus"
+              >
+                <LocalIcon name="chevron_down_24px.svg" />
+              </Combobox.Trigger>
+            </Combobox.InputGroup>
+            <Combobox.Portal>
+              <Combobox.Positioner sideOffset={4} className="z-50 outline-none">
+                <Combobox.Popup className="max-h-[min(16rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto rounded border border-dashboard-border bg-white py-1 text-dashboard-ink shadow-lg">
+                  <Combobox.Empty className="px-3 py-2 text-sm text-dashboard-input-text">
+                    {t("noObligationsFound")}
+                  </Combobox.Empty>
+                  <Combobox.List>
+                    {(obligation: ObligationPreview) => (
+                      <Combobox.Item
+                        key={obligation.id}
+                        value={obligation}
+                        className="grid cursor-pointer grid-cols-[1.25rem_1fr] items-center gap-2 px-3 py-2 text-sm outline-none data-highlighted:bg-license-accent-soft"
+                      >
+                        <Combobox.ItemIndicator>
+                          <LocalIcon name="check_24px.svg" />
+                        </Combobox.ItemIndicator>
+                        <span className="min-w-0 break-words">
+                          {obligation.type}: {obligation.topic} ({obligation.id}
+                          )
+                        </span>
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+          {selectedVisibleObligations.map((obligation) => (
+            <input
+              key={obligation.id}
+              type="hidden"
+              name="obligations"
+              value={obligation.id}
+              disabled={obligationsDisabled}
+            />
+          ))}
           {obligationsLoading ? <span>{t("obligationsLoading")}</span> : null}
           {obligationsError ? (
             <span role="alert" className="text-license-error">
               {t("obligationsError")}
             </span>
           ) : null}
-        </label>
+        </div>
         {externalFields.map((field) => (
           <label key={field.name} className={`${labelClassName} md:col-span-2`}>
             {field.label}
@@ -411,14 +414,20 @@ function LicenseFields({
               <input
                 type="checkbox"
                 name={`external_ref.${field.name}`}
-                defaultChecked={license?.externalRef[field.name] === true}
+                defaultChecked={draftChecked(
+                  `external_ref.${field.name}`,
+                  license?.externalRef[field.name] === true,
+                )}
                 disabled={disabled}
                 className="size-4 accent-ldb-light"
               />
             ) : field.componentType === "textarea" ? (
               <textarea
                 name={`external_ref.${field.name}`}
-                defaultValue={String(license?.externalRef[field.name] ?? "")}
+                defaultValue={draftValue(
+                  `external_ref.${field.name}`,
+                  String(license?.externalRef[field.name] ?? ""),
+                )}
                 disabled={disabled}
                 className={`h-24 resize-y py-2 ${controlClassName}`}
               />
@@ -427,7 +436,10 @@ function LicenseFields({
                 type={field.type === "int" ? "number" : "text"}
                 step={field.type === "int" ? 1 : undefined}
                 name={`external_ref.${field.name}`}
-                defaultValue={String(license?.externalRef[field.name] ?? "")}
+                defaultValue={draftValue(
+                  `external_ref.${field.name}`,
+                  String(license?.externalRef[field.name] ?? ""),
+                )}
                 disabled={disabled}
                 className={inputClassName}
               />
@@ -457,9 +469,13 @@ function LicenseFields({
           />
         </label>
         <SimilarLicenses
-          matches={similarLicenses}
-          status={similarityStatus}
-          hasError={Boolean(similarityError)}
+          text={licenseText}
+          currentId={license?.id}
+          disabled={comparisonDisabled}
+          onCompare={(id, button) => {
+            if (button.form)
+              onCompare(button.form, id, selectedObligations, externalFields);
+          }}
         />
       </div>
     </div>
@@ -531,6 +547,10 @@ export function LicenseForm({ id }: { id?: string }) {
   const t = useTranslations("LicenseForm");
   const router = useRouter();
   const queryClient = useQueryClient();
+  const draftKey = ["license-form-draft", id ?? "new"];
+  const [draft] = useState(() =>
+    queryClient.getQueryData<LicenseFormDraft>(draftKey),
+  );
   const baseUrl = useLicenseApiUrl();
   const licenseQuery = useQuery({
     queryKey: ["license", id],
@@ -563,6 +583,7 @@ export function LicenseForm({ id }: { id?: string }) {
       );
     },
     onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: draftKey });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["licenses"] }),
         ...(id
@@ -573,12 +594,7 @@ export function LicenseForm({ id }: { id?: string }) {
     },
   });
 
-  if (licenseQuery.isLoading)
-    return (
-      <main className="min-h-svh bg-license-surface p-8 text-sm text-dashboard-input-text">
-        {t("loading")}
-      </main>
-    );
+  if (licenseQuery.isLoading) return <LicenseLoading edit />;
   if (licenseQuery.isError)
     return (
       <main className="min-h-svh bg-license-surface p-8 text-sm text-license-error">
@@ -632,6 +648,30 @@ export function LicenseForm({ id }: { id?: string }) {
             obligationsLoading={obligationsQuery.isLoading}
             obligationsError={obligationsQuery.isError}
             externalFields={externalFieldsQuery.data ?? []}
+            draft={draft}
+            comparisonDisabled={
+              mutation.isPending ||
+              externalFieldsQuery.isError ||
+              !externalFieldsQuery.data
+            }
+            onCompare={(form, matchId, obligationIds, externalFields) => {
+              queryClient.setQueryDefaults(["license-form-draft"], {
+                gcTime: Infinity,
+              });
+              queryClient.setQueryData<LicenseFormDraft>(draftKey, {
+                values: new FormData(form),
+                obligationIds,
+                externalRef: { ...licenseQuery.data?.externalRef },
+                externalFields,
+                createdBy: licenseQuery.data?.createdBy ?? null,
+                addDate: licenseQuery.data?.addDate ?? null,
+              });
+              const params = new URLSearchParams({
+                draft: id ?? "new",
+                second: matchId,
+              });
+              router.push(`/licenses/compare?${params}`);
+            }}
           />
         </div>
         <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-dashboard-border bg-white px-8 py-3">
@@ -640,7 +680,10 @@ export function LicenseForm({ id }: { id?: string }) {
             variant="outline"
             size="sm"
             disabled={mutation.isPending}
-            onClick={() => router.push("/licenses")}
+            onClick={() => {
+              queryClient.removeQueries({ queryKey: draftKey });
+              router.push("/licenses");
+            }}
             className="h-10 min-w-36 rounded-sm border-ldb-light px-4 text-sm text-ldb-light hover:bg-license-accent-soft hover:text-ldb-hover"
           >
             {t("cancel")}

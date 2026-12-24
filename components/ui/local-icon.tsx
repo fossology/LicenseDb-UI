@@ -8,6 +8,7 @@ export type LocalIconName =
   | "alert_success_outline.svg"
   | "arrow_left_24px.svg"
   | "arrow_right_24px.svg"
+  | "check_24px.svg"
   | "chevron_down_24px.svg"
   | "chevron_right_24px.svg"
   | "clients_outline.svg"

@@ -3,20 +3,23 @@
 
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { RecentChanges } from "@/components/recent-changes";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { toRiskSegments } from "@/lib/dashboard-data";
-import { formatTimestamp } from "@/lib/utils";
 import type { DashboardData } from "@/types/dashboard";
 
-export function Dashboard({ data }: { data: DashboardData | null }) {
+export function Dashboard({
+  data,
+  backendUrl,
+}: {
+  data: DashboardData | null;
+  backendUrl: string;
+}) {
   const t = useTranslations("Dashboard");
-  const locale = useLocale();
   const router = useRouter();
-  const [selectedType, setSelectedType] = useState("all");
 
   if (!data) {
     return (
@@ -64,16 +67,6 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
       icon: "file_edit_24px.svg",
     },
   ];
-  const changeTypes = [
-    ...new Set(
-      data.recentChanges.flatMap((change) =>
-        change.type ? [change.type] : [],
-      ),
-    ),
-  ];
-  const recentChanges = data.recentChanges.filter(
-    (change) => selectedType === "all" || change.type === selectedType,
-  );
   const licenseSegments = data.riskLicenseFrequency
     ? toRiskSegments(data.riskLicenseFrequency)
     : [];
@@ -131,65 +124,11 @@ export function Dashboard({ data }: { data: DashboardData | null }) {
         </section>
 
         <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-          <article
-            id="recent-changes"
-            className="overflow-hidden rounded-md border border-dashboard-border bg-white"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashboard-divider px-4 py-3">
-              <h2 className="text-lg font-semibold text-dashboard-title">
-                {t("recentChanges")}
-              </h2>
-              <label className="relative">
-                <span className="sr-only">{t("changeType")}</span>
-                <select
-                  value={selectedType}
-                  onChange={(event) => setSelectedType(event.target.value)}
-                  className="h-8 rounded border border-dashboard-input-border bg-white px-2 text-base text-dashboard-input-text outline-none focus:border-ldb-accent-strong focus:ring-2 focus:ring-ldb-accent-strong/15"
-                >
-                  <option value="all">{t("allTypes")}</option>
-                  {changeTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {recentChanges.length ? (
-              <ul className="divide-y divide-dashboard-divider px-4">
-                {recentChanges.map((change, index) => (
-                  <li
-                    key={`${change.actor}-${change.timestamp}-${index}`}
-                    className="flex items-center gap-3 py-2.5"
-                  >
-                    <span className="flex size-6 shrink-0 items-center justify-center">
-                      <LocalIcon name="history_24px.svg" size={20} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium text-dashboard-row">
-                        {change.actor ?? t("unknownUser")}
-                      </p>
-                      <p className="mt-0.5 text-base text-dashboard-muted">
-                        {t("changedEntity", {
-                          entity: change.type ?? t("item"),
-                        })}
-                      </p>
-                    </div>
-                    <time
-                      className="text-right text-base leading-6 text-dashboard-muted"
-                      dateTime={change.timestamp ?? undefined}
-                    >
-                      {formatTimestamp(change.timestamp, locale)} UTC
-                    </time>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-6 text-base text-dashboard-label">
-                {t("noRecentChanges")}
-              </p>
-            )}
-          </article>
+          <RecentChanges
+            key={JSON.stringify(data.recentChanges)}
+            initialChanges={data.recentChanges}
+            backendUrl={backendUrl}
+          />
 
           <article
             id="license-distribution"

@@ -275,6 +275,15 @@ export function ExportImportLicensesPage() {
             <p id="confirm-license-import-description" className="mt-4 text-sm">
               {t("confirmImportDescription")}
             </p>
+            {pendingImport.some(
+              (license) =>
+                license.id != null &&
+                (license.shortname == null ||
+                  license.text == null ||
+                  license.external_ref == null),
+            ) ? (
+              <p className="mt-4 text-sm">{t("partialImportWarning")}</p>
+            ) : null}
             <div className="mt-6 flex justify-end gap-3">
               <Button
                 type="button"

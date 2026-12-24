@@ -16,6 +16,7 @@ export function toLicense(value: BackendLicense): License {
       value.url,
       value.notes,
       value.source,
+      value.add_date,
     ].some((field) => field != null && typeof field !== "string") ||
     [
       value.copyleft,
@@ -37,9 +38,20 @@ export function toLicense(value: BackendLicense): License {
             typeof field === "string" ||
             typeof field === "boolean" ||
             (typeof field === "number" && Number.isFinite(field)),
-        )))
+        ))) ||
+    (value.created_by != null &&
+      (typeof value.created_by !== "object" ||
+        Array.isArray(value.created_by) ||
+        [
+          value.created_by.id,
+          value.created_by.user_name,
+          value.created_by.display_name,
+        ].some((field) => field != null && typeof field !== "string")))
   )
     throw new Error("Invalid license response.");
+  const creatorName =
+    value.created_by?.display_name || value.created_by?.user_name;
+  const creatorId = value.created_by?.id;
   return {
     id: value.id,
     spdxId: value.spdx_id ?? "",
@@ -56,5 +68,10 @@ export function toLicense(value: BackendLicense): License {
     active: value.active ?? true,
     obligationIds: value.obligation_ids ?? [],
     externalRef: value.external_ref ?? {},
+    createdBy:
+      creatorName && creatorId && creatorName !== creatorId
+        ? `${creatorName} (${creatorId})`
+        : creatorName || creatorId || null,
+    addDate: value.add_date ?? null,
   };
 }

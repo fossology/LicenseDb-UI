@@ -31,6 +31,11 @@ a license marks it inactive; its data is retained.
 CSV exports prefix spreadsheet-active values and include a version marker
 column so LicenseDB can restore the original values on re-import. JSON exports
 retain the original values without spreadsheet-oriented changes.
+License imports with an ID can contain only the fields to update; confirmation
+is required before importing IDs. Verify that the deployed backend supports
+partial imports and preserves omitted fields before using this feature. For
+CSV imports, columns included in the file represent supplied fields; empty
+string cells are supplied as empty strings.
 License requests use the authenticated browser session to call `LICENSEDB_API_URL`
 directly. The backend URL must be reachable by the browser and allow the
 frontend origin, `Authorization`, and the required request methods through CORS.
@@ -44,6 +49,11 @@ checkbox, matching the old UI. An acknowledgement field appears only when it is
 configured and supported by the backend schema. Changes to the file require
 redeploying the frontend. If it cannot be loaded or is invalid, license saving
 is disabled so configured data is not silently discarded.
+Selecting a similarity result compares it with the current unsaved license
+draft. The draft stays in browser memory while navigating back to the form;
+reloading the page clears it.
+The comparison shows license fields, external references, and available
+creation metadata using the changelog diff viewer.
 
 ## Internationalisation
 
@@ -147,6 +157,11 @@ keep the session read inside a Suspense boundary, not at the top of a layout.
 
 ## Data Fetching
 
+`DiffViewer` in `components/diff-viewer.tsx` accepts a `changes` array with
+`fieldName`, `fieldValueOld`, and `fieldValueNew` for each field. It displays
+strings as text and formats other values as JSON. It is a reusable component and
+does not fetch audit changes itself.
+
 The app shell is shared, but dashboard data is loaded only by the dashboard
 page, after authentication. Its runtime work waits until navigation rather than
 running during prefetch. It requests the dashboard summary and the latest eight
@@ -154,6 +169,11 @@ audits from the backend with `no-store`; future pages should load their own data
 and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
 counts are shown as unavailable rather than as zero.
+Additional audit pages load directly from the browser using the current session.
+Selecting an audit loads its changelog from the backend and displays its field
+changes in the diff viewer.
+The configured backend URL must be reachable from the browser and allow the
+frontend origin and Authorization header via CORS.
 
 The dashboard sends the sign-in token to both endpoints, without requesting
 `/apiCollection`. If the token is missing, it does not call the backend. OAuth

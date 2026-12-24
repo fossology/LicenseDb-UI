@@ -144,6 +144,7 @@ test("imports with IDs require confirmation and can be cancelled", async () => {
   page.render();
   assert.deepEqual(page.imports, []);
   assert.match(page.markup, /confirmImportDescription/);
+  assert.match(page.markup, /partialImportWarning/);
   page.buttons.find((button) => button.children === "cancelImport").onClick();
   page.render();
   assert.deepEqual(page.imports, []);
@@ -154,6 +155,15 @@ test("imports with IDs require confirmation and can be cancelled", async () => {
   assert.equal(page.imports.length, 1);
   assert.equal(page.imports[0].licenses[0].id, "123");
   assert.equal(page.imports[0].allowOverwrite, true);
+});
+
+test("complete ID imports do not show the partial import warning", async () => {
+  const page = renderPage();
+  await page.selectFile([
+    { id: "123", shortname: "MIT", text: "text", external_ref: {} },
+  ]);
+  page.render();
+  assert.doesNotMatch(page.markup, /partialImportWarning/);
 });
 
 test("imports without IDs proceed without overwrite permission", async () => {

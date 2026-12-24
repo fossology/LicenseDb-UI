@@ -24,8 +24,11 @@ test("license details display configured external values and obligation IDs", as
     },
   });
   const exports = {};
+  let similarProps;
+  let destination;
   runInNewContext(outputText, {
     exports,
+    URLSearchParams,
     require(name) {
       if (name === "next-intl") return { useTranslations: () => (key) => key };
       if (name === "@tanstack/react-query")
@@ -35,6 +38,7 @@ test("license details display configured external values and obligation IDs", as
               ? {
                   data: {
                     id: "1",
+                    text: "license text",
                     obligationIds: ["obligation-id"],
                     externalRef: { suffix: "custom" },
                   },
@@ -43,8 +47,17 @@ test("license details display configured external values and obligation IDs", as
         };
       if (name === "@/components/license-api-provider")
         return { useLicenseApiUrl: () => "" };
+      if (name === "@/components/license-loading")
+        return { LicenseLoading: () => null };
       if (name === "@/components/license-status")
         return { LicenseStatus: () => null };
+      if (name === "@/components/similar-licenses")
+        return {
+          SimilarLicenses: (props) => {
+            similarProps = props;
+            return createElement("div", null, "similar results");
+          },
+        };
       if (name === "@/components/ui/local-icon")
         return { LocalIcon: () => null };
       if (name === "@/components/ui/button")
@@ -52,7 +65,10 @@ test("license details display configured external values and obligation IDs", as
           Button: ({ children }) => createElement("button", null, children),
         };
       if (name === "@/i18n/navigation")
-        return { Link: ({ children }) => createElement("a", null, children) };
+        return {
+          Link: ({ children }) => createElement("a", null, children),
+          useRouter: () => ({ push: (url) => (destination = url) }),
+        };
       if (
         name === "@/lib/licenses-client" ||
         name === "@/lib/external-ref-config"
@@ -67,4 +83,9 @@ test("license details display configured external values and obligation IDs", as
   assert.match(html, /obligation-id/);
   assert.match(html, /Suffix/);
   assert.match(html, /custom/);
+  assert.match(html, /similar results/);
+  assert.equal(similarProps.text, "license text");
+  assert.equal(similarProps.currentId, "1");
+  similarProps.onCompare("match/2");
+  assert.equal(destination, "/licenses/compare?first=1&second=match%2F2");
 });

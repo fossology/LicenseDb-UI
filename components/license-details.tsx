@@ -7,15 +7,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { LocalIcon } from "@/components/ui/local-icon";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { useLicenseApiUrl } from "@/components/license-api-provider";
+import { LicenseLoading } from "@/components/license-loading";
 import { LicenseStatus } from "@/components/license-status";
+import { SimilarLicenses } from "@/components/similar-licenses";
 import { getLicense } from "@/lib/licenses-client";
 import { getLicenseExternalFields } from "@/lib/external-ref-config";
 
 export function LicenseDetails({ id }: { id: string }) {
   const t = useTranslations("LicenseDetails");
+  const router = useRouter();
   const baseUrl = useLicenseApiUrl();
   const query = useQuery({
     queryKey: ["license", id],
@@ -26,12 +29,7 @@ export function LicenseDetails({ id }: { id: string }) {
     queryFn: getLicenseExternalFields,
   });
   const license = query.data;
-  if (query.isLoading)
-    return (
-      <main className="min-h-svh bg-license-surface p-8 text-sm text-dashboard-input-text">
-        {t("loading")}
-      </main>
-    );
+  if (query.isLoading) return <LicenseLoading edit={false} />;
   if (query.isError || !license)
     return (
       <main className="min-h-svh bg-license-surface p-8 text-sm text-license-error">
@@ -143,13 +141,26 @@ export function LicenseDetails({ id }: { id: string }) {
             </div>
           </dl>
         </section>
-        <section className="flex min-h-72 min-w-0 flex-col border-t border-dashboard-border p-8 md:min-h-0 md:border-t-0 md:border-l">
+        <section className="flex min-h-72 min-w-0 flex-col overflow-y-auto border-t border-dashboard-border p-8 md:min-h-0 md:border-t-0 md:border-l">
           <h2 className="mb-1 text-sm text-dashboard-input-text">
             {t("text")}
           </h2>
-          <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap border border-dashboard-border p-3 font-sans text-sm break-words text-dashboard-ink">
+          <pre className="min-h-40 flex-1 overflow-auto whitespace-pre-wrap border border-dashboard-border p-3 font-sans text-sm break-words text-dashboard-ink">
             {license.text}
           </pre>
+          <div className="mt-4">
+            <SimilarLicenses
+              text={license.text}
+              currentId={license.id}
+              onCompare={(matchId) => {
+                const params = new URLSearchParams({
+                  first: license.id,
+                  second: matchId,
+                });
+                router.push(`/licenses/compare?${params}`);
+              }}
+            />
+          </div>
         </section>
       </main>
       <footer className="flex shrink-0 justify-end gap-3 border-t border-dashboard-border bg-white px-8 py-3">

@@ -40,9 +40,9 @@ const safeCsvColumn = "__licensedb_csv_safe_v1";
 
 export type TransferLicense = {
   id?: string;
-  shortname: string;
+  shortname?: string;
   fullname?: string;
-  text: string;
+  text?: string;
   url?: string;
   copyleft?: boolean;
   OSIapproved?: boolean;
@@ -76,13 +76,12 @@ export function validateLicenses(input: TransferLicense[]): TransferLicense[] {
       )
     )
       return invalid();
-    if (
-      typeof record.shortname !== "string" ||
-      !record.shortname.trim() ||
-      typeof record.text !== "string" ||
-      !record.text.trim()
-    )
-      return invalid();
+    for (const key of ["shortname", "text"] as const) {
+      if (record.id == null || record[key] !== undefined) {
+        if (typeof record[key] !== "string" || !record[key].trim())
+          return invalid();
+      }
+    }
     for (const key of stringFields)
       if (record[key] != null && typeof record[key] !== "string")
         return invalid();
@@ -117,7 +116,9 @@ export function validateLicenses(input: TransferLicense[]): TransferLicense[] {
     )
       return invalid();
     return Object.fromEntries(
-      fields.filter((key) => key in record).map((key) => [key, record[key]]),
+      fields
+        .filter((key) => key in record && record[key] !== undefined)
+        .map((key) => [key, record[key]]),
     ) as TransferLicense;
   });
 }

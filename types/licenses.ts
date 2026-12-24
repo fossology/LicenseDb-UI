@@ -2,6 +2,8 @@
 // SPDX-FileContributor: Shatakshi Tiwari <shatakshi.tiwari@siemens.com>
 // SPDX-License-Identifier: GPL-2.0-only
 
+import type { ExternalRefField } from "@/lib/external-ref-config";
+
 export type BackendLicense = {
   id: string;
   spdx_id?: string | null;
@@ -18,6 +20,12 @@ export type BackendLicense = {
   active?: boolean | null;
   obligation_ids?: string[] | null;
   external_ref?: Record<string, string | number | boolean | null> | null;
+  created_by?: {
+    id?: string | null;
+    user_name?: string | null;
+    display_name?: string | null;
+  } | null;
+  add_date?: string | null;
 };
 
 export type License = {
@@ -36,6 +44,8 @@ export type License = {
   active: boolean;
   obligationIds: string[];
   externalRef: Record<string, string | number | boolean | null>;
+  createdBy: string | null;
+  addDate: string | null;
 };
 
 export type LicensePayload = {
@@ -53,6 +63,15 @@ export type LicensePayload = {
   source: string;
   obligation_ids?: string[];
   external_ref: Record<string, string | number | boolean | null>;
+};
+
+export type LicenseFormDraft = {
+  values: FormData;
+  obligationIds: string[];
+  externalRef: License["externalRef"];
+  externalFields: ExternalRefField[];
+  createdBy: string | null;
+  addDate: string | null;
 };
 
 export type SimilarLicense = {

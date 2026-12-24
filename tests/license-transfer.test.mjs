@@ -47,6 +47,28 @@ test("rejects malformed or invalid rows rather than silently discarding them", (
   );
 });
 
+test("allows partial updates with IDs while preserving supplied fields", () => {
+  const id = "f81d4fae-7dec-11d0-a765-00a0c91e6bf6";
+  const update = { id, notes: "", active: false, risk: 0 };
+  assert.deepEqual(validateLicenses([update]), [update]);
+  assert.deepEqual(
+    validateLicenses([
+      { ...update, shortname: undefined, text: undefined, url: undefined },
+    ]),
+    [update],
+  );
+  assert.deepEqual(licensesFromCsv(`id,notes,active,risk\n${id},,false,0`), [
+    update,
+  ]);
+  assert.throws(() => validateLicenses([{ id, text: "" }]));
+  assert.throws(() => validateLicenses([{ id, active: "false" }]));
+  assert.throws(() => validateLicenses([{ notes: "new" }]));
+  assert.throws(() => validateLicenses([{ shortname: "new" }]));
+  assert.throws(() =>
+    validateLicenses([{ shortname: "new", text: undefined }]),
+  );
+});
+
 test("native JSON export metadata is accepted without dropping transferable data", () => {
   const [license] = validateLicenses([
     {

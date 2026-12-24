@@ -51,5 +51,5 @@ async function AuthenticatedDashboard({ locale }: { locale: string }) {
     }
   }
 
-  return <Dashboard data={dashboard} />;
+  return <Dashboard data={dashboard} backendUrl={baseUrl ?? ""} />;
 }
