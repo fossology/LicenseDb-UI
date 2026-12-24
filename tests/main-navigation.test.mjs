@@ -47,16 +47,21 @@ async function navigationAt(pathname) {
   return exports.MainNavigation();
 }
 
-test("navigation marks dashboard and users active only on their routes", async () => {
+test("navigation marks dashboard, users, and clients active only on their routes", async () => {
   for (const [pathname, active] of [
     ["/", "/"],
     ["/users", "/users"],
+    ["/manage-clients", "/manage-clients"],
     ["/license", null],
   ]) {
     const navigation = await navigationAt(pathname);
     assert.equal(navigation.props["aria-label"], "navigation");
     const items = navigation.props.children.props.children;
-    for (const [index, href] of ["/", "/users"].entries()) {
+    for (const [index, href] of [
+      [0, "/"],
+      [1, "/users"],
+      [4, "/manage-clients"],
+    ]) {
       const link = items[index].props.children;
       assert.equal(link.props.isActive, active === href);
       assert.equal(link.props.render.props.href, href);
@@ -65,7 +70,7 @@ test("navigation marks dashboard and users active only on their routes", async (
         active === href ? "page" : undefined,
       );
     }
-    for (const item of items.slice(2)) {
+    for (const item of items.slice(2, 4)) {
       assert.equal(item.props.children.props["aria-disabled"], true);
       assert.equal(item.props.children.props.render, undefined);
     }

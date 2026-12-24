@@ -172,6 +172,12 @@ backend denied the account's permissions. Configure and provision backend OIDC
 authentication separately, including issuer, signing keys, token audience and
 user-role mapping; a successful frontend login alone does not grant API access.
 
+The Manage Clients page loads the signed-in user's complete OIDC client list on
+the server. The backend does not support client-list search or pagination, so
+both controls operate on that complete list in the browser. Adding and revoking clients
+use the backend directly from the browser and require the same CORS configuration
+as user creation. The backend currently provides no client-edit endpoint.
+
 `app/providers.tsx` creates one TanStack `QueryClient` per mounted app instance,
 with a 60-second default stale time and one retry. Use `useQuery` and `useMutation`
 in Client Components; Server Components can continue using Next.js `fetch`.
