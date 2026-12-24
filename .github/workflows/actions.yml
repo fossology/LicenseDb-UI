@@ -8,9 +8,9 @@ name: LicenseDB UI Actions
 
 on:
   push:
-    branches: [main-new]
+    branches: [master]
   pull_request:
-    branches: [main-new]
+    branches: [master]
 
 jobs:
   checks:
