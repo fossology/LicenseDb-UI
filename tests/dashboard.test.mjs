@@ -211,6 +211,8 @@ test("risk chart percentages use risk totals and colors remain stable when reord
   assert.equal(first[1].percentage, 25);
   assert.equal(first[0].color, reordered[1].color);
   assert.equal(first[1].color, reordered[0].color);
+  assert.equal(first[0].color, "var(--color-license-risk-green)");
+  assert.equal(first[1].color, "var(--color-license-risk-red)");
   assert.equal(toRiskSegments([{ risk: 0, count: 0 }])[0].percentage, 0);
 });
 

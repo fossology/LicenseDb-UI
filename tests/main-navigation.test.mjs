@@ -10,7 +10,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 
-async function navigationAt(pathname) {
+async function navigationAt(pathname, state = "expanded") {
   const source = await readFile(
     new URL("../components/main-navigation.tsx", import.meta.url),
     "utf8",
@@ -25,6 +25,8 @@ async function navigationAt(pathname) {
   runInNewContext(outputText, {
     exports,
     require(name) {
+      if (name === "react")
+        return { useState: (value) => [value, () => {}], useEffect: () => {} };
       if (name === "next-intl") {
         return { useTranslations: () => (key) => key };
       }
@@ -36,6 +38,15 @@ async function navigationAt(pathname) {
           SidebarMenu: "SidebarMenu",
           SidebarMenuItem: "SidebarMenuItem",
           SidebarMenuButton: "SidebarMenuButton",
+          SidebarMenuSub: "SidebarMenuSub",
+          SidebarMenuSubItem: "SidebarMenuSubItem",
+          SidebarMenuSubButton: "SidebarMenuSubButton",
+          useSidebar: () => ({
+            state,
+            isMobile: false,
+            toggleSidebar() {},
+            setOpenMobile() {},
+          }),
         };
       }
       if (name === "@/components/ui/local-icon") {
@@ -57,7 +68,7 @@ test("navigation marks dashboard and users active only on their routes", async (
     assert.equal(navigation.props["aria-label"], "navigation");
     const items = navigation.props.children.props.children;
     for (const [index, href] of ["/", "/users"].entries()) {
-      const link = items[index].props.children;
+      const link = items[index].props.children[0];
       assert.equal(link.props.isActive, active === href);
       assert.equal(link.props.render.props.href, href);
       assert.equal(
@@ -65,9 +76,48 @@ test("navigation marks dashboard and users active only on their routes", async (
         active === href ? "page" : undefined,
       );
     }
-    for (const item of items.slice(2)) {
-      assert.equal(item.props.children.props["aria-disabled"], true);
-      assert.equal(item.props.children.props.render, undefined);
+    for (const item of items.slice(3)) {
+      assert.equal(item.props.children[0].props["aria-disabled"], true);
+      assert.equal(item.props.children[0].props.render, undefined);
     }
   }
+});
+
+test("expanded license navigation highlights only the selected page", async () => {
+  for (const [pathname, selected] of [
+    ["/licenses", 0],
+    ["/licenses/new", 1],
+    ["/licenses/compare", 2],
+    ["/licenses/export-import", 3],
+  ]) {
+    const navigation = await navigationAt(pathname);
+    const item = navigation.props.children.props.children[2];
+    assert.equal(item.props.children[0].props.isActive, false);
+    assert.equal(item.props.children[0].props["aria-expanded"], true);
+    const subitems = item.props.children[1].props.children;
+    assert.equal(subitems.length, 4);
+    for (const [index, subitem] of subitems.entries()) {
+      const link = subitem.props.children;
+      assert.equal(link.props.isActive, index === selected);
+      assert.equal(
+        link.props.render.props["aria-current"],
+        index === selected ? "page" : undefined,
+      );
+    }
+  }
+});
+
+test("license detail routes select the list, and collapsed navigation indicates the section", async () => {
+  const expanded = await navigationAt("/licenses/123/edit");
+  const item = expanded.props.children.props.children[2];
+  const list = item.props.children[1].props.children[0].props.children;
+  assert.equal(item.props.children[0].props.isActive, false);
+  assert.equal(list.props.isActive, true);
+  assert.equal(list.props.render.props["aria-current"], undefined);
+
+  const collapsed = await navigationAt("/licenses/new", "collapsed");
+  assert.equal(
+    collapsed.props.children.props.children[2].props.children[0].props.isActive,
+    true,
+  );
 });
