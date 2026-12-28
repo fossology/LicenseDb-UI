@@ -64,6 +64,7 @@ export async function getAuditPage(
   baseUrl: string,
   page: number,
   signal: AbortSignal,
+  type?: string,
 ) {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new Error("Invalid audit page.");
@@ -73,8 +74,9 @@ export async function getAuditPage(
     throw new Error("Request requires an authenticated session.");
   }
   signal.throwIfAborted();
+  const typeFilter = type ? `&type=${encodeURIComponent(type)}` : "";
   const response = await fetchJson<{ data?: BackendAudit[] | null }>(
-    `${baseUrl.replace(/\/+$/, "")}/audits?limit=${AUDIT_PAGE_SIZE}&page=${page}`,
+    `${baseUrl.replace(/\/+$/, "")}/audits?limit=${AUDIT_PAGE_SIZE}&page=${page}${typeFilter}`,
     {
       headers: { Authorization: `Bearer ${session.backendAccessToken}` },
       cache: "no-store",

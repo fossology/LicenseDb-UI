@@ -138,6 +138,7 @@ and authenticate their own protected operations. The shared layout is not an
 authorization boundary. Audit timestamps are shown in UTC. Missing dashboard
 counts are shown as unavailable rather than as zero.
 Additional audit pages load directly from the browser using the current session.
+Selecting a change type reloads the list with the `type` filter of `GET /audits`.
 Selecting an audit loads its changelog from the backend and displays its field
 changes in the diff viewer.
 The configured backend URL must be reachable from the browser and allow the
