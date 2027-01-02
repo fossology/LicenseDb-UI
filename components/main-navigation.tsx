@@ -14,7 +14,7 @@ import {
 
 type NavigationItem = {
   key: "dashboard" | "users" | "license" | "obligation" | "manageClients";
-  href?: "/";
+  href?: "/" | "/users";
   icon: LocalIconName;
   activeIcon: LocalIconName;
   hasSubmenu?: boolean;
@@ -27,7 +27,12 @@ const navigationItems: readonly NavigationItem[] = [
     icon: "dashboard_outline.svg",
     activeIcon: "dashboard_fill.svg",
   },
-  { key: "users", icon: "user_outline.svg", activeIcon: "user_fill.svg" },
+  {
+    key: "users",
+    href: "/users",
+    icon: "user_outline.svg",
+    activeIcon: "user_fill.svg",
+  },
   {
     key: "license",
     icon: "licenses_outline.svg",

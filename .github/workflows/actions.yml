@@ -8,9 +8,9 @@ name: LicenseDB UI Actions
 
 on:
   push:
-    branches: [main-new]
+    branches: [master]
   pull_request:
-    branches: [main-new]
+    branches: [master]
 
 jobs:
   checks:
@@ -35,14 +35,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: REUSE Compliance Check
-        uses: fsfe/reuse-action@v5
+        uses: fsfe/reuse-action@v6
 
   lint-commits:
     name: Commit Linting
     runs-on: ubuntu-latest
     steps:
       - name: DCO Check
-        uses: christophebedard/dco-check@0.5.1
+        uses: christophebedard/dco-check@0.6.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
