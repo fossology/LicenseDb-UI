@@ -4,11 +4,12 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { RecentChanges } from "@/components/recent-changes";
 import { LocalIcon, type LocalIconName } from "@/components/ui/local-icon";
 import { useRouter } from "@/i18n/navigation";
 import { toRiskSegments } from "@/lib/dashboard-data";
+import { formatRiskPercentage, formatTimestamp } from "@/lib/utils";
 import type { DashboardData } from "@/types/dashboard";
 
 export function Dashboard({
@@ -19,6 +20,7 @@ export function Dashboard({
   backendUrl: string;
 }) {
   const t = useTranslations("Dashboard");
+  const locale = useLocale();
   const router = useRouter();
 
   if (!data) {
@@ -195,7 +197,8 @@ export function Dashboard({
                         {t("riskLevel", { risk: segment.risk })}
                       </span>
                       <span className="shrink-0 text-dashboard-risk-value">
-                        {segment.count} ({segment.percentage.toFixed(1)}%)
+                        {segment.count} (
+                        {formatRiskPercentage(segment.percentage, locale)})
                       </span>
                     </li>
                   ))}
