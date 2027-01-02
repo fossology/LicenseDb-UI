@@ -29,6 +29,7 @@ test("dashboard shows all counts and only links to existing sections", async () 
     "next-intl": { useLocale: () => "en", useTranslations: () => (key) => key },
     "next/link": { default: "a" },
     "@/i18n/navigation": { useRouter: () => ({}), Link: "a" },
+    "@/components/recent-changes": { RecentChanges: () => null },
     "@/components/ui/local-icon": { LocalIcon: () => null },
   };
   runInNewContext(outputText, {

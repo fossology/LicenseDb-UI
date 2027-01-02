@@ -8,9 +8,11 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import {
   createOAuthProvider,
   getAuthConfiguration,
+  getAuthProviderKey,
 } from "./auth-configuration";
 import {
   createOAuthUser,
+  getBackendProfile,
   loginWithCredentials,
   refreshBackendTokens,
 } from "./backend-auth";
@@ -21,12 +23,7 @@ export function isAuthConfigured() {
 
 export function getAuthOptions(): NextAuthOptions {
   const config = getAuthConfiguration();
-  const providerKey =
-    config.mode === "credentials"
-      ? process.env.LICENSEDB_API_URL
-      : [process.env.OAUTH_CLIENT_ID, process.env.OAUTH_WELL_KNOWN_URL].join(
-          "|",
-        );
+  const providerKey = getAuthProviderKey(config.mode);
 
   return {
     secret: process.env.NEXTAUTH_SECRET,
@@ -57,7 +54,7 @@ export function getAuthOptions(): NextAuthOptions {
       maxAge: 8 * 60 * 60,
     },
     callbacks: {
-      async signIn({ account }) {
+      async signIn({ account, user }) {
         if (account?.provider !== "oauth") return true;
         if (!config.configured || !account.id_token) return false;
         try {
@@ -65,6 +62,11 @@ export function getAuthOptions(): NextAuthOptions {
             account.id_token,
             process.env.LICENSEDB_API_URL!,
           );
+          const profile = await getBackendProfile(
+            account.id_token,
+            process.env.LICENSEDB_API_URL!,
+          );
+          user.role = profile.role;
           return true;
         } catch {
           return false;
@@ -78,6 +80,7 @@ export function getAuthOptions(): NextAuthOptions {
           token.backendTokens = user.backendTokens;
           token.oauthIdToken =
             config.mode === "oauth" ? account.id_token : undefined;
+          token.role = user.role;
         }
         if (
           token.authMode !== config.mode ||
@@ -108,6 +111,11 @@ export function getAuthOptions(): NextAuthOptions {
             session.user.image = null;
           }
         }
+        session.backendAccessToken = token.sub
+          ? token.authMode === "oauth"
+            ? token.oauthIdToken
+            : token.backendTokens?.accessToken
+          : undefined;
         return session;
       },
     },

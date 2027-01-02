@@ -3,7 +3,7 @@
 
 import "server-only";
 import { fetchJson } from "@/lib/api";
-import { toDashboardData } from "@/lib/dashboard-data";
+import { AUDIT_PAGE_SIZE, toDashboardData } from "@/lib/dashboard-data";
 import type {
   BackendAudit,
   BackendDashboard,
@@ -25,7 +25,7 @@ export async function getDashboardData(
       cache: "no-store",
     }),
     fetchJson<{ data?: BackendAudit[] | null }>(
-      `${apiUrl}/audits?limit=8&page=1`,
+      `${apiUrl}/audits?limit=${AUDIT_PAGE_SIZE}&page=1`,
       {
         headers,
         cache: "no-store",
